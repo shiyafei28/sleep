@@ -1,0 +1,2779 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>早起早睡打卡</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --accent: #38bdf8;
+    --accent2: #a78bfa;
+    --green: #4ade80;
+    --amber: #fbbf24;
+    --red: #f87171;
+    --text: #f1f5f9;
+    --text2: #94a3b8;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; margin:0; padding:0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100dvh;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ===== 通用页面容器 ===== */
+  .page {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    z-index: 10;
+    display: none;
+    flex-direction: column;
+    height: 100dvh;
+    overflow: hidden;
+  }
+  .page.show { display: flex; }
+  .page-scroll {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 0 14px 70px 14px;
+  }
+  .page-scroll::-webkit-scrollbar { width: 0; }
+
+  /* ===== 打卡页 ===== */
+  .header-bar {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: calc(10px + var(--safe-top)) 16px 10px;
+    background: var(--bg);
+    z-index: 10;
+  }
+  .header-bar h2 {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .header-bar .subtitle { font-size: 11px; color: var(--text2); margin-top: 1px; }
+  .header-bar .right { font-size: 12px; color: var(--text2); white-space: nowrap; }
+
+  .greeting {
+    padding: 6px 4px 4px;
+    font-size: 14px;
+    color: var(--text2);
+    line-height: 1.5;
+  }
+  .clock-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px 0 12px;
+  }
+  .clock-time {
+    font-size: 52px;
+    font-weight: 800;
+    letter-spacing: -3px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .clock-date { font-size: 12px; color: var(--text2); margin-top: 4px; }
+
+  .checkin-section {
+    padding: 8px 0 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .checkin-hint { font-size: 13px; color: var(--text2); text-align: center; }
+  .checkin-btn {
+    width: 100%; max-width: 300px;
+    padding: 16px;
+    border: none; border-radius: 16px;
+    font-size: 18px; font-weight: 800;
+    cursor: pointer;
+    transition: transform 0.12s ease, opacity 0.2s;
+    display: flex; align-items: center; justify-content: center;
+    gap: 8px;
+    -webkit-touch-callout: none; touch-action: manipulation;
+    position: relative; overflow: hidden;
+  }
+  .checkin-btn:active { transform: scale(0.96); }
+  .checkin-btn.morning {
+    background: linear-gradient(135deg, #38bdf8, #7dd3fc);
+    color: #0c4a6e;
+    box-shadow: 0 4px 20px rgba(56,189,248,0.3);
+  }
+  .checkin-btn.evening {
+    background: linear-gradient(135deg, #a78bfa, #c4b5fd);
+    color: #1e1b4b;
+    box-shadow: 0 4px 20px rgba(167,139,250,0.3);
+  }
+  .checkin-btn.disabled {
+    background: rgba(255,255,255,0.06);
+    color: var(--text2); cursor: not-allowed; box-shadow: none;
+  }
+  .checkin-result {
+    text-align: center; padding: 8px 12px; border-radius: 10px;
+    font-size: 13px; display: none;
+    width: 100%; max-width: 300px;
+  }
+  .checkin-result.show { display: block; }
+  .checkin-result .result-time { font-size: 18px; font-weight: 700; }
+  .checkin-result.status-early { background: rgba(74,222,128,0.1); }
+  .checkin-result.status-early .result-time { color: var(--green); }
+  .checkin-result.status-late { background: rgba(251,191,36,0.1); }
+  .checkin-result.status-late .result-time { color: var(--amber); }
+
+  /* ===== 日历页 ===== */
+  .cal-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 4px 12px;
+  }
+  .cal-header .month-label { font-size: 16px; font-weight: 700; }
+  .cal-nav {
+    background: none; border: none; color: var(--accent);
+    font-size: 18px; font-weight: 700; cursor: pointer;
+    padding: 4px 10px; border-radius: 8px;
+    -webkit-touch-callout: none; touch-action: manipulation;
+  }
+  .cal-nav:active { opacity: 0.6; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .cal-day-header { text-align: center; font-size: 10px; font-weight: 600; color: var(--text2); padding: 4px 0; }
+  .cal-day {
+    aspect-ratio: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    border-radius: 10px; font-size: 13px; font-weight: 600;
+    position: relative; cursor: pointer; transition: background 0.15s;
+  }
+  .cal-day.empty { visibility: hidden; }
+  .cal-day.today { background: rgba(56,189,248,0.12); color: var(--accent); }
+  .cal-day.has-both { background: rgba(74,222,128,0.15); color: var(--green); }
+  .cal-day.has-one { background: rgba(251,191,36,0.12); color: var(--amber); }
+  .cal-day.missed { color: var(--text2); }
+  .cal-day .cal-dots { display: flex; gap: 3px; margin-top: 2px; }
+  .cal-day .cal-dot { width: 5px; height: 5px; border-radius: 50%; }
+  .cal-dot.morning { background: var(--accent); }
+  .cal-dot.evening { background: var(--accent2); }
+  .cal-legend { display: flex; justify-content: center; gap: 16px; padding: 12px 0 8px; font-size: 11px; color: var(--text2); }
+  .cal-legend .legend-item { display: flex; align-items: center; gap: 4px; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* ===== 统计页 ===== */
+  .stats-title {
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 1.2px; color: var(--text2);
+    margin-bottom: 9px; padding: 0 4px;
+  }
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .stat-card { background: var(--card); border-radius: 14px; padding: 13px 12px; }
+  .stat-val { font-size: 24px; font-weight: 800; line-height: 1.1; }
+  .stat-label { font-size: 11px; color: var(--text2); margin-top: 4px; line-height: 1.3; }
+  .stat-val .unit { font-size: 12px; font-weight: 500; color: var(--text2); }
+
+  /* ===== 设置页 ===== */
+  .set-body {
+    flex: 1; padding: 20px 18px; overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .set-desc { font-size: 13px; color: var(--text2); margin-bottom: 22px; line-height: 1.6; }
+  .set-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 14px 0; border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .set-row label { font-size: 15px; font-weight: 500; }
+  .set-row input {
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 9px; padding: 8px 12px;
+    color: var(--text); font-size: 16px; font-family: inherit;
+    font-variant-numeric: tabular-nums; min-width: 110px; text-align: center;
+  }
+  .set-actions {
+    padding: 16px 18px calc(20px + var(--safe-bottom));
+    flex-shrink: 0; display: flex; flex-direction: column; gap: 10px;
+  }
+  .btn-save {
+    width: 100%; padding: 14px; border: none; border-radius: 13px;
+    font-size: 15px; font-weight: 700; cursor: pointer;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #0f172a; box-shadow: 0 2px 12px rgba(56,189,248,0.25);
+    -webkit-touch-callout: none; touch-action: manipulation;
+  }
+  .btn-save:active { transform: scale(0.97); }
+  .btn-danger {
+    width: 100%; padding: 14px; border: none; border-radius: 13px;
+    font-size: 15px; font-weight: 700; cursor: pointer;
+    background: rgba(248,113,113,0.12); color: var(--red);
+    -webkit-touch-callout: none; touch-action: manipulation;
+  }
+  .btn-danger:active { opacity: 0.7; }
+
+  /* ===== 日历详情弹窗 ===== */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    display: none; align-items: flex-end; justify-content: center;
+    z-index: 100; padding-bottom: var(--safe-bottom);
+  }
+  .modal-overlay.show { display: flex; }
+  .modal {
+    background: var(--card); width: 100%; max-width: 420px;
+    border-radius: 22px 22px 0 0; padding: 22px 18px calc(24px + var(--safe-bottom));
+    max-height: 70dvh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    animation: slideUp 0.28s cubic-bezier(0.16,1,0.3,1);
+  }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .modal h3 { font-size: 17px; font-weight: 800; margin-bottom: 4px; }
+  .modal .modal-date { font-size: 13px; color: var(--text2); margin-bottom: 18px; }
+  .modal-record {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 0; border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .modal-record .rec-label { font-size: 14px; font-weight: 600; }
+  .modal-record .rec-time { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .rec-morning { color: var(--accent); }
+  .rec-evening { color: var(--accent2); }
+  .rec-none { color: var(--text2); font-weight: 400; }
+  .modal-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 20px; }
+  .modal-btn {
+    width: 100%; padding: 13px; border: none; border-radius: 12px;
+    font-size: 14px; font-weight: 700; cursor: pointer;
+    -webkit-touch-callout: none; touch-action: manipulation;
+  }
+  .modal-btn.danger { background: rgba(248,113,113,0.12); color: var(--red); }
+  .modal-btn.danger:active { opacity: 0.7; }
+  .modal-btn.cancel { background: rgba(255,255,255,0.06); color: var(--text2); }
+
+  /* ===== 底部导航 ===== */
+  .tab-bar {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    display: flex; align-items: center; justify-content: space-around;
+    padding: 6px 0 calc(6px + var(--safe-bottom));
+    background: rgba(15,23,42,0.95);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid rgba(255,255,255,0.06);
+    z-index: 50;
+  }
+  .tab-item {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    background: none; border: none; color: var(--text2);
+    font-size: 10px; font-weight: 600; cursor: pointer;
+    padding: 4px 10px; border-radius: 8px; transition: color 0.15s;
+    -webkit-touch-callout: none; touch-action: manipulation;
+  }
+  .tab-item .tab-icon { font-size: 18px; }
+  .tab-item.active { color: var(--accent); }
+  .tab-item:active { opacity: 0.7; }
+
+  /* ===== Toast ===== */
+  .toast {
+    position: fixed; top: calc(16px + var(--safe-top));
+    left: 50%; transform: translateX(-50%) translateY(-120px);
+    background: var(--card); color: var(--text); padding: 11px 22px;
+    border-radius: 12px; font-size: 13px; font-weight: 600;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.08);
+    z-index: 200; transition: transform 0.35s cubic-bezier(0.16,1,0.3,1);
+    white-space: nowrap; pointer-events: none;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* ===== 首页：今日进度 + 本周概览 + 最近记录 ===== */
+  .section-title {
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 1.2px; color: var(--text2);
+    margin: 16px 0 9px; padding: 0 4px;
+  }
+  .progress-card {
+    background: var(--card); border-radius: 14px; padding: 14px 16px;
+    margin-bottom: 4px;
+  }
+  .progress-row {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .progress-row:last-child { margin-bottom: 0; }
+  .progress-label { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  .progress-value { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .progress-bar {
+    width: 100%; height: 6px; background: rgba(255,255,255,0.08);
+    border-radius: 3px; overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; border-radius: 3px;
+    transition: width 0.4s ease;
+  }
+  .progress-fill.morning { background: linear-gradient(90deg, var(--accent), #7dd3fc); }
+  .progress-fill.evening { background: linear-gradient(90deg, var(--accent2), #c4b5fd); }
+
+  .week-grid {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px;
+    margin-top: 10px;
+  }
+  .week-cell {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .week-cell .week-label { font-size: 10px; color: var(--text2); }
+  .week-cell .week-circle {
+    width: 28px; height: 28px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 700;
+    background: rgba(255,255,255,0.06); color: var(--text2);
+  }
+  .week-circle.both { background: rgba(74,222,128,0.2); color: var(--green); }
+  .week-circle.one  { background: rgba(251,191,36,0.15); color: var(--amber); }
+  .week-circle.today-cell { border: 1.5px solid var(--accent); }
+
+  .mini-record {
+    background: var(--card); border-radius: 10px; padding: 10px 12px;
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .mini-record .mr-date { font-size: 12px; color: var(--text2); }
+  .mini-record .mr-tags { display: flex; gap: 6px; }
+  .mr-tag { font-size: 10px; padding: 2px 7px; border-radius: 6px; font-weight: 600; }
+  .mr-tag.m-done { background: rgba(74,222,128,0.12); color: var(--green); }
+  .mr-tag.e-done { background: rgba(167,139,250,0.12); color: var(--accent2); }
+  .mr-tag.miss   { background: rgba(255,255,255,0.04); color: var(--text2); }
+
+  /* ===== 日历页：当月统计摘要 ===== */
+  .month-summary {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+    margin-bottom: 14px;
+  }
+  .month-stat {
+    background: var(--card); border-radius: 10px; padding: 10px 6px;
+    text-align: center;
+  }
+  .month-stat .ms-val { font-size: 18px; font-weight: 800; line-height: 1.1; }
+  .month-stat .ms-label { font-size: 9px; color: var(--text2); margin-top: 3px; }
+
+  /* ===== 统计页：热力图 + 最佳记录 + 趋势 ===== */
+  .heat-grid {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px;
+    margin-top: 8px;
+  }
+  .heat-cell {
+    aspect-ratio: 1; border-radius: 4px;
+    background: rgba(255,255,255,0.04);
+  }
+  .heat-cell.h1 { background: rgba(251,191,36,0.2); }
+  .heat-cell.h2 { background: rgba(74,222,128,0.25); }
+  .heat-cell.h3 { background: rgba(74,222,128,0.5); }
+  .heat-cell.h4 { background: rgba(74,222,128,0.8); }
+  .heat-cell.future { visibility: hidden; }
+
+  .best-card {
+    background: var(--card); border-radius: 12px; padding: 14px;
+    display: flex; align-items: center; gap: 12px;
+    margin-bottom: 8px;
+  }
+  .best-icon {
+    width: 40px; height: 40px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; flex-shrink: 0;
+  }
+  .best-info { flex: 1; }
+  .best-info .best-title { font-size: 13px; font-weight: 700; }
+  .best-info .best-desc { font-size: 11px; color: var(--text2); margin-top: 2px; }
+  .best-val { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+  .trend-list { display: flex; flex-direction: column; gap: 6px; }
+  .trend-item {
+    background: var(--card); border-radius: 10px; padding: 10px 12px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .trend-item .ti-label { font-size: 12px; color: var(--text2); }
+  .trend-item .ti-val { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  /* ===== 首页：每日好句 ===== */
+  .quote-card {
+    background: linear-gradient(135deg, rgba(56,189,248,0.08), rgba(167,139,250,0.08));
+    border: 1px solid rgba(56,189,248,0.15);
+    border-radius: 14px; padding: 16px;
+    display: flex; flex-direction: column; gap: 8px;
+    margin-bottom: 4px;
+  }
+  .quote-card .quote-header {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 1px; color: var(--accent);
+  }
+  .quote-card .quote-text {
+    font-size: 15px; font-weight: 600; line-height: 1.6;
+    color: var(--text);
+  }
+  .quote-card .quote-author {
+    font-size: 12px; color: var(--text2); text-align: right;
+  }
+  .quote-card .quote-refresh {
+    align-self: flex-start; background: none; border: none;
+    color: var(--text2); font-size: 12px; cursor: pointer;
+    padding: 2px 0; opacity: 0.6;
+    -webkit-touch-callout: none; touch-action: manipulation;
+  }
+  .quote-card .quote-refresh:active { opacity: 1; }
+
+  /* ===== 日历页：打卡激励卡 ===== */
+  .motivation-card {
+    background: var(--card); border-radius: 12px; padding: 14px 16px;
+    display: flex; align-items: center; gap: 12px;
+    margin-top: 14px;
+  }
+  .motivation-card .mc-icon {
+    width: 38px; height: 38px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; flex-shrink: 0;
+  }
+  .motivation-card .mc-text { flex: 1; }
+  .motivation-card .mc-title { font-size: 13px; font-weight: 700; }
+  .motivation-card .mc-desc { font-size: 11px; color: var(--text2); margin-top: 2px; line-height: 1.4; }
+
+  /* ===== 统计页：本周柱状图 ===== */
+  .bar-chart {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    gap: 4px; height: 100px; margin-top: 10px;
+  }
+  .bar-col {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px;
+    height: 100%; justify-content: flex-end;
+  }
+  .bar-wrap {
+    width: 100%; max-width: 28px; height: 100%;
+    display: flex; flex-direction: column; justify-content: flex-end;
+    position: relative;
+  }
+  .bar {
+    width: 100%; border-radius: 5px 5px 0 0;
+    transition: height 0.4s ease;
+    min-height: 3px;
+  }
+  .bar.morning { background: linear-gradient(180deg, var(--accent), #7dd3fc); }
+  .bar.evening { background: linear-gradient(180deg, var(--accent2), #c4b5fd); }
+  .bar-col .bar-label { font-size: 10px; color: var(--text2); }
+  .bar-col .bar-count { font-size: 10px; font-weight: 700; color: var(--text); height: 12px; }
+
+  /* ===== 花瓣飘落 ===== */
+  .petal-layer {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: 45; overflow: hidden;
+  }
+  .petal {
+    position: absolute; top: -30px;
+    border-radius: 50% 0 50% 0;
+    opacity: 0;
+    animation: petalFall linear forwards;
+    will-change: transform, opacity;
+  }
+  @keyframes petalFall {
+    0%   { transform: translateY(-20px) translateX(0) rotate(0deg); opacity: 0; }
+    10%  { opacity: 0.8; }
+    90%  { opacity: 0.6; }
+    100% { transform: translateY(100vh) translateX(var(--drift, 30px)) rotate(360deg); opacity: 0; }
+  }
+
+  /* ===== 主题色过渡 ===== */
+  :root {
+    transition: --bg 0.8s ease, --accent 0.8s ease, --accent2 0.8s ease;
+  }
+  html, body { transition: background 0.8s ease; }
+  .header-bar, .tab-bar, .page, .card, .progress-card, .stat-card,
+  .month-stat, .best-card, .trend-item, .mini-record, .motivation-card,
+  .quote-card, .modal {
+    transition: background 0.8s ease, border-color 0.8s ease;
+  }
+
+  /* ===== 全局清除按钮区 ===== */
+  .clear-section {
+    margin-top: 14px; padding-top: 14px;
+    border-top: 1px solid rgba(255,255,255,0.1);
+  }
+  .clear-section .cs-title {
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 1px; color: var(--red); margin-bottom: 10px;
+  }
+
+  /* ===== 桌面宠物 ===== */
+  .pet {
+    position: fixed;
+    width: 64px; height: 64px;
+    z-index: 60;
+    cursor: pointer;
+    -webkit-touch-callout: none;
+    touch-action: none;
+    user-select: none;
+    transition: left 2s ease, top 2s ease;
+  }
+  .pet-svg {
+    width: 100%; height: 100%;
+    filter: drop-shadow(0 2px 6px rgba(0,0,0,0.3));
+    transition: transform 0.3s ease;
+  }
+  .pet:active .pet-svg { transform: scale(0.92); }
+  /* 尾巴摆动 */
+  .pet-tail {
+    transform-origin: base;
+    animation: tailWag 1.5s ease-in-out infinite;
+  }
+  @keyframes tailWag {
+    0%,100% { transform: rotate(-8deg); }
+    50% { transform: rotate(12deg); }
+  }
+  /* 走路动画 */
+  .pet.walking .pet-body { animation: petWalk 0.5s ease-in-out infinite; }
+  @keyframes petWalk {
+    0%,100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+  }
+  /* 跳跃动画 */
+  .pet.jumping .pet-svg { animation: petJump 0.6s ease; }
+  @keyframes petJump {
+    0%,100% { transform: translateY(0) scale(1); }
+    40% { transform: translateY(-20px) scale(1.1); }
+  }
+  /* 开心动画 */
+  .pet.happy .pet-svg { animation: petHappy 0.5s ease 2; }
+  @keyframes petHappy {
+    0%,100% { transform: rotate(0) scale(1); }
+    25% { transform: rotate(-5deg) scale(1.05); }
+    75% { transform: rotate(5deg) scale(1.05); }
+  }
+  /* 睡觉动画 */
+  .pet.sleeping .pet-svg { animation: petSleep 3s ease-in-out infinite; }
+  @keyframes petSleep {
+    0%,100% { transform: scale(1) rotate(0); }
+    50% { transform: scale(0.95) rotate(2deg); }
+  }
+  .pet.sleeping .zzz { display: block; }
+  .zzz {
+    display: none; position: absolute; top: -12px; right: 0;
+    font-size: 14px; animation: zfloat 2s ease-in-out infinite;
+  }
+  @keyframes zfloat {
+    0%,100% { opacity: 0; transform: translateY(0); }
+    50% { opacity: 0.8; transform: translateY(-8px); }
+  }
+  /* 疲倦状态 */
+  .pet.tired .pet-svg { animation: petTired 2s ease-in-out infinite; }
+  @keyframes petTired {
+    0%,100% { transform: translateY(0) rotate(0); }
+    50% { transform: translateY(2px) rotate(1deg); }
+  }
+  .pet.tired .tired-icon { display: block; }
+  .tired-icon {
+    display: none; position: absolute; top: -14px; right: -4px;
+    font-size: 12px; animation: tiredBlink 1.5s ease-in-out infinite;
+  }
+  @keyframes tiredBlink {
+    0%,100% { opacity: 0.5; }
+    50% { opacity: 1; }
+  }
+
+  .pet-name-tag {
+    position: absolute; top: -18px; left: 50%; transform: translateX(-50%);
+    font-size: 10px; font-weight: 700; color: var(--text);
+    background: rgba(0,0,0,0.6); padding: 2px 8px; border-radius: 8px;
+    white-space: nowrap; pointer-events: none;
+  }
+  .pet-hint {
+    position: absolute; top: -4px; right: -4px;
+    width: 14px; height: 14px; border-radius: 50%;
+    background: var(--red); border: 1.5px solid var(--bg);
+    display: none; z-index: 2;
+  }
+  .pet-hint.show { display: block; animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100%{transform:scale(1);} 50%{transform:scale(1.3);} }
+
+  /* 亲密度进度条 */
+  .affinity-bar {
+    position: absolute; bottom: -6px; left: 2px; right: 2px;
+    height: 4px; background: rgba(0,0,0,0.4); border-radius: 2px; overflow: hidden;
+  }
+  .affinity-fill {
+    height: 100%; border-radius: 2px;
+    transition: width 0.5s ease;
+  }
+  .pet-cat .affinity-fill { background: linear-gradient(90deg, #fb923c, #fdba74); }
+  .pet-dog .affinity-fill { background: linear-gradient(90deg, #fde047, #fef08a); }
+
+  /* 宠物窝 */
+  .pet-bed {
+    position: fixed; z-index: 58;
+    width: 70px; height: 36px;
+    cursor: pointer;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
+  }
+  .pet-bed:active { opacity: 0.7; }
+  .pet-bed svg { width: 100%; height: 100%; }
+
+  /* 长按提示 */
+  .pet-longpress-hint {
+    position: absolute; top: -34px; left: 50%; transform: translateX(-50%);
+    font-size: 9px; color: var(--text2); white-space: nowrap;
+    background: rgba(0,0,0,0.4); padding: 2px 6px; border-radius: 6px;
+    opacity: 0; transition: opacity 0.2s;
+  }
+  .pet.longpressing .pet-longpress-hint { opacity: 1; }
+
+  /* 投喂飞入动画 */
+  .feed-projectile {
+    position: fixed; z-index: 63; font-size: 20px;
+    pointer-events: none;
+    transition: transform 0.6s cubic-bezier(0.3,1.2,0.5,1), opacity 0.6s;
+  }
+
+  /* ===== 饼干库存 ===== */
+  .cookie-bar {
+    position: fixed; top: calc(50px + var(--safe-top)); right: 10px;
+    z-index: 55; display: flex; flex-direction: column; gap: 4px;
+  }
+  .cookie-item {
+    display: flex; align-items: center; gap: 4px;
+    background: rgba(0,0,0,0.4); border-radius: 10px;
+    padding: 3px 8px; font-size: 11px; font-weight: 700;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+
+  /* ===== 成就弹窗 ===== */
+  .achievement-toast {
+    position: fixed; top: 50%; left: 50%;
+    transform: translate(-50%, -50%) scale(0);
+    background: linear-gradient(135deg, rgba(251,191,36,0.95), rgba(245,158,11,0.95));
+    color: #1e1b4b; padding: 20px 28px; border-radius: 16px;
+    text-align: center; z-index: 300;
+    box-shadow: 0 8px 40px rgba(251,191,36,0.4);
+    transition: transform 0.4s cubic-bezier(0.16,1,0.3,1);
+    pointer-events: none;
+  }
+  .achievement-toast.show { transform: translate(-50%, -50%) scale(1); }
+  .achievement-toast .at-icon { font-size: 36px; }
+  .achievement-toast .at-title { font-size: 16px; font-weight: 800; margin-top: 4px; }
+  .achievement-toast .at-desc { font-size: 12px; margin-top: 2px; opacity: 0.8; }
+
+  /* ===== 成就面板 ===== */
+  .ach-panel {
+    position: fixed; inset: 0; z-index: 90;
+    background: rgba(0,0,0,0.6); backdrop-filter: blur(6px);
+    display: none; align-items: flex-end; justify-content: center;
+    padding-bottom: var(--safe-bottom);
+  }
+  .ach-panel.show { display: flex; }
+  .ach-panel-content {
+    background: var(--card); width: 100%; max-width: 420px;
+    border-radius: 22px 22px 0 0; padding: 22px 18px calc(24px + var(--safe-bottom));
+    max-height: 75dvh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    animation: slideUp 0.28s cubic-bezier(0.16,1,0.3,1);
+  }
+  .ach-panel-content h3 { font-size: 17px; font-weight: 800; margin-bottom: 14px; }
+  .ach-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ach-card {
+    background: rgba(255,255,255,0.04); border-radius: 12px; padding: 12px;
+    text-align: center; border: 1px solid rgba(255,255,255,0.06);
+  }
+  .ach-card.unlocked { border-color: rgba(251,191,36,0.4); background: rgba(251,191,36,0.06); }
+  .ach-card.locked { opacity: 0.4; }
+  .ach-card .ach-icon { font-size: 28px; }
+  .ach-card .ach-name { font-size: 12px; font-weight: 700; margin-top: 4px; }
+  .ach-card .ach-desc { font-size: 10px; color: var(--text2); margin-top: 2px; }
+
+  /* 花瓣可交互 */
+  .petal.interactive { cursor: pointer; pointer-events: auto; }
+
+  /* ===== 宠物聊天气泡 ===== */
+  .pet-bubble {
+    position: fixed;
+    z-index: 65;
+    background: #fff;
+    color: #1e1b4b;
+    padding: 8px 12px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.4;
+    max-width: 180px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+    opacity: 0;
+    transform: translateY(6px) scale(0.92);
+    transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.16,1,0.3,1);
+    pointer-events: none;
+    white-space: normal;
+    word-break: break-word;
+  }
+  .pet-bubble.show { opacity: 1; transform: translateY(0) scale(1); }
+  .pet-bubble::after {
+    content: '';
+    position: absolute;
+    bottom: -5px;
+    left: 18px;
+    border: 5px solid transparent;
+    border-top-color: #fff;
+    border-bottom: 0;
+  }
+
+  /* ===== 宠物交互菜单（长按触发） ===== */
+  .pet-menu {
+    position: fixed;
+    z-index: 70;
+    background: var(--card);
+    border-radius: 12px;
+    padding: 6px;
+    display: none;
+    flex-direction: column;
+    gap: 2px;
+    box-shadow: 0 10px 32px rgba(0,0,0,0.55);
+    border: 1px solid rgba(255,255,255,0.1);
+    width: 160px;
+  }
+  .pet-menu.show { display: flex; }
+  .pet-menu button {
+    background: none;
+    border: none;
+    color: var(--text);
+    padding: 10px 12px;
+    text-align: left;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 8px;
+    font-family: inherit;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
+  }
+  .pet-menu button:active { background: rgba(255,255,255,0.08); }
+
+  /* ===== 宠物扩展动作动画（凑足 10 种） ===== */
+  /* 转圈 */
+  .pet.spinning .pet-svg { animation: petSpin 0.8s ease; }
+  @keyframes petSpin { 0% { transform: rotate(0); } 100% { transform: rotate(360deg); } }
+  /* 扭动 */
+  .pet.wiggling .pet-svg { animation: petWiggle 0.5s ease 2; }
+  @keyframes petWiggle { 0%,100% { transform: skewX(0); } 50% { transform: skewX(12deg); } }
+  /* 坐下 */
+  .pet.sitting .pet-svg { animation: petSit 1s ease; }
+  @keyframes petSit { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(0.82) translateY(5px); } }
+  /* 舔毛 */
+  .pet.licking .pet-svg { animation: petLick 0.35s ease 3; }
+  @keyframes petLick { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-2px) rotate(4deg); } }
+  /* 左右看 */
+  .pet.looking .pet-svg { animation: petLook 0.5s ease 2; }
+  @keyframes petLook { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+  /* 伸懒腰 */
+  .pet.stretching .pet-svg { animation: petStretch 1s ease; }
+  @keyframes petStretch { 0%,100% { transform: scaleX(1); } 50% { transform: scaleX(1.18) scaleY(0.88); } }
+  /* 弹跳 */
+  .pet.bouncing .pet-svg { animation: petBounce 0.45s ease 2; }
+  @keyframes petBounce { 0%,100% { transform: translateY(0); } 30% { transform: translateY(-12px); } 60% { transform: translateY(-5px); } }
+  /* 歪头 */
+  .pet.tilting .pet-svg { animation: petTilt 0.6s ease 2; }
+  @keyframes petTilt { 0%,100% { transform: rotate(0); } 50% { transform: rotate(-12deg); } }
+</style>
+</head>
+<body>
+
+<div class="toast" id="toast"></div>
+
+<!-- 花瓣飘落层 -->
+<div class="petal-layer" id="petalLayer" style="display:none;"></div>
+
+<!-- 饼干库存栏 -->
+<div class="cookie-bar" id="cookieBar">
+  <div class="cookie-item" id="dogCookieItem"><span id="dogCookieIcon">🦴</span> <span id="dogCookieCount">0</span></div>
+  <div class="cookie-item" id="catCookieItem"><span id="catCookieIcon">🐟</span> <span id="catCookieCount">0</span></div>
+</div>
+
+<!-- 宠物窝 -->
+<div class="pet-bed" id="catBed" style="left:5%;bottom:80px;display:none;">
+  <svg viewBox="0 0 70 36"><ellipse cx="35" cy="30" rx="32" ry="6" fill="rgba(251,146,60,0.2)"/><path d="M5,30 Q5,14 20,12 L50,12 Q65,14 65,30 Z" fill="#7c2d12" opacity="0.5"/><ellipse cx="35" cy="14" rx="28" ry="8" fill="#9a3412" opacity="0.3"/><text x="35" y="34" text-anchor="middle" font-size="7" fill="rgba(255,255,255,0.3)">猫窝</text></svg>
+</div>
+<div class="pet-bed" id="dogBed" style="right:5%;bottom:80px;display:none;">
+  <svg viewBox="0 0 70 36"><ellipse cx="35" cy="30" rx="32" ry="6" fill="rgba(253,224,71,0.2)"/><path d="M5,30 Q5,14 20,12 L50,12 Q65,14 65,30 Z" fill="#713f12" opacity="0.5"/><ellipse cx="35" cy="14" rx="28" ry="8" fill="#a16207" opacity="0.3"/><text x="35" y="34" text-anchor="middle" font-size="7" fill="rgba(255,255,255,0.3)">狗窝</text></svg>
+</div>
+
+<!-- 桌面宠物：橘猫 -->
+<div class="pet pet-cat" id="petCat" style="left:8%;top:65%;display:none;">
+  <div class="pet-name-tag" id="catNameTag">橘橘</div>
+  <div class="pet-longpress-hint">长按投喂</div>
+  <div class="pet-svg" id="catSvg"></div>
+  <div class="zzz">💤</div>
+  <div class="tired-icon">😮‍💨</div>
+  <div class="pet-hint" id="catHint"></div>
+  <div class="affinity-bar"><div class="affinity-fill" id="catAffinity" style="width:0%"></div></div>
+</div>
+
+<!-- 桌面宠物：黄狗 -->
+<div class="pet pet-dog" id="petDog" style="right:8%;top:68%;display:none;">
+  <div class="pet-name-tag" id="dogNameTag">旺财</div>
+  <div class="pet-longpress-hint">长按投喂</div>
+  <div class="pet-svg" id="dogSvg"></div>
+  <div class="zzz">💤</div>
+  <div class="tired-icon">😮‍💨</div>
+  <div class="pet-hint" id="dogHint"></div>
+  <div class="affinity-bar"><div class="affinity-fill" id="dogAffinity" style="width:0%"></div></div>
+</div>
+
+<!-- 宠物聊天气泡 -->
+<div class="pet-bubble" id="petBubble"></div>
+
+<!-- 宠物交互菜单（长按触发） -->
+<div class="pet-menu" id="petMenu">
+  <button onclick="petAction('feed')">🍪 投喂饼干</button>
+  <button onclick="petAction('rename')">✏️ 改名字</button>
+  <button onclick="petAction('sleep')">😴 回窝休息</button>
+  <button onclick="petAction('close')" style="color:var(--text2);">收起</button>
+</div>
+
+<!-- 成就解锁提示 -->
+<div class="achievement-toast" id="achToast">
+  <div class="at-icon" id="achToastIcon">🏆</div>
+  <div class="at-title" id="achToastTitle"></div>
+  <div class="at-desc" id="achToastDesc"></div>
+</div>
+
+<!-- 成就面板 -->
+<div class="ach-panel" id="achPanel">
+  <div class="ach-panel-content">
+    <h3>🏆 成就墙</h3>
+    <div class="ach-grid" id="achGrid"></div>
+    <button class="modal-btn cancel" style="margin-top:16px;" onclick="closeAchPanel()">关闭</button>
+  </div>
+</div>
+
+<!-- ===== 打卡页 ===== -->
+<div class="page show" id="checkinPage">
+  <div class="header-bar">
+    <div>
+      <h2>⏰ 早起早睡</h2>
+      <div class="subtitle" id="headerDate"></div>
+    </div>
+    <div class="right" id="headerTime"></div>
+  </div>
+  <div class="page-scroll">
+    <div class="greeting" id="greeting"></div>
+    <div class="clock-section">
+      <div class="clock-time" id="clockTime">--:--:--</div>
+      <div class="clock-date" id="clockDate"></div>
+    </div>
+    <div class="checkin-section" id="checkinSection">
+      <div class="checkin-hint" id="checkinHint"></div>
+      <button class="checkin-btn" id="checkinBtn" onclick="doCheckin()">加载中...</button>
+      <div class="checkin-result" id="checkinResult">
+        <div class="result-time" id="checkinResultTime"></div>
+        <div class="result-status" id="checkinResultStatus"></div>
+      </div>
+    </div>
+
+    <!-- 每日好句 -->
+    <div class="section-title">💫 每日好句</div>
+    <div class="quote-card">
+      <div class="quote-header">📖 今日推荐</div>
+      <div class="quote-text" id="quoteText">加载中...</div>
+      <div class="quote-author" id="quoteAuthor"></div>
+      <button class="quote-refresh" onclick="refreshQuote()">换一句 ↻</button>
+    </div>
+
+    <!-- 今日打卡进度 -->
+    <div class="section-title">🎯 今日打卡进度</div>
+    <div class="progress-card">
+      <div class="progress-row">
+        <span class="progress-label">🌅 早起</span>
+        <span class="progress-value" id="homeMorningStatus">未打卡</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill morning" id="homeMorningBar" style="width:0%"></div></div>
+      <div class="progress-row" style="margin-top:12px;">
+        <span class="progress-label">🌙 早睡</span>
+        <span class="progress-value" id="homeEveningStatus">未打卡</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill evening" id="homeEveningBar" style="width:0%"></div></div>
+    </div>
+
+    <!-- 本周打卡概览 -->
+    <div class="section-title">📅 本周打卡</div>
+    <div class="progress-card">
+      <div class="week-grid" id="homeWeekGrid"></div>
+    </div>
+
+    <!-- 最近7天记录 -->
+    <div class="section-title">📋 最近7天</div>
+    <div id="homeRecentList"></div>
+
+    <div style="height: 20px;"></div>
+  </div>
+</div>
+
+<!-- ===== 日历页 ===== -->
+<div class="page" id="calendarPage">
+  <div class="header-bar">
+    <div>
+      <h2>📅 打卡日历</h2>
+    </div>
+  </div>
+  <div class="page-scroll">
+    <!-- 当月统计摘要 -->
+    <div class="month-summary" id="calMonthSummary">
+      <div class="month-stat"><div class="ms-val" id="msDays">0</div><div class="ms-label">打卡天数</div></div>
+      <div class="month-stat"><div class="ms-val" id="msMorning">0</div><div class="ms-label">早起次数</div></div>
+      <div class="month-stat"><div class="ms-val" id="msEvening">0</div><div class="ms-label">早睡次数</div></div>
+      <div class="month-stat"><div class="ms-val" id="msRate">0%</div><div class="ms-label">达标率</div></div>
+    </div>
+    <div class="cal-header">
+      <button class="cal-nav" onclick="changeMonth(-1)">‹</button>
+      <div class="month-label" id="calMonthLabel"></div>
+      <button class="cal-nav" onclick="changeMonth(1)">›</button>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+    <div class="cal-legend">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--green);"></div><span>早晚均打卡</span></div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--amber);"></div><span>只打一次</span></div>
+    </div>
+    <!-- 打卡激励卡 -->
+    <div class="motivation-card" id="calMotivation"></div>
+    <div style="height: 20px;"></div>
+  </div>
+</div>
+
+<!-- ===== 统计页 ===== -->
+<div class="page" id="statsPage">
+  <div class="header-bar">
+    <div>
+      <h2>📊 本月统计</h2>
+    </div>
+  </div>
+  <div class="page-scroll">
+    <div style="padding-top: 12px;"></div>
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-val" id="statRate">0<span class="unit">%</span></div>
+        <div class="stat-label">打卡完成率</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="statEarlyAvg">--</div>
+        <div class="stat-label">平均早起提前</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="statSleepAvg">--</div>
+        <div class="stat-label">平均早睡提前</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="statStreak">0<span class="unit"> 天</span></div>
+        <div class="stat-label">连续达标</div>
+      </div>
+    </div>
+
+    <!-- 本月打卡热力图 -->
+    <div class="section-title">🔥 本月打卡热力图</div>
+    <div class="progress-card">
+      <div class="heat-grid" id="heatGrid"></div>
+      <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-top:10px;font-size:10px;color:var(--text2);">
+        <span>少</span>
+        <div style="width:12px;height:12px;border-radius:3px;background:rgba(255,255,255,0.04);"></div>
+        <div style="width:12px;height:12px;border-radius:3px;background:rgba(251,191,36,0.2);"></div>
+        <div style="width:12px;height:12px;border-radius:3px;background:rgba(74,222,128,0.25);"></div>
+        <div style="width:12px;height:12px;border-radius:3px;background:rgba(74,222,128,0.5);"></div>
+        <div style="width:12px;height:12px;border-radius:3px;background:rgba(74,222,128,0.8);"></div>
+        <span>多</span>
+      </div>
+    </div>
+
+    <!-- 最佳记录 -->
+    <div class="section-title">🏆 最佳记录</div>
+    <div class="best-card">
+      <div class="best-icon" style="background:rgba(56,189,248,0.15);">🌅</div>
+      <div class="best-info">
+        <div class="best-title">最早早起</div>
+        <div class="best-desc" id="bestMorningDesc">暂无记录</div>
+      </div>
+      <div class="best-val" id="bestMorningVal" style="color:var(--accent);">--</div>
+    </div>
+    <div class="best-card">
+      <div class="best-icon" style="background:rgba(167,139,250,0.15);">🌙</div>
+      <div class="best-info">
+        <div class="best-title">最早早睡</div>
+        <div class="best-desc" id="bestEveningDesc">暂无记录</div>
+      </div>
+      <div class="best-val" id="bestEveningVal" style="color:var(--accent2);">--</div>
+    </div>
+    <div class="best-card">
+      <div class="best-icon" style="background:rgba(74,222,128,0.15);">🔥</div>
+      <div class="best-info">
+        <div class="best-title">最长连续达标</div>
+        <div class="best-desc" id="bestStreakDesc">暂无记录</div>
+      </div>
+      <div class="best-val" id="bestStreakVal" style="color:var(--green);">--</div>
+    </div>
+
+    <!-- 打卡趋势 -->
+    <div class="section-title">📈 打卡趋势</div>
+    <div class="trend-list">
+      <div class="trend-item">
+        <span class="ti-label">本周打卡次数</span>
+        <span class="ti-val" id="trendWeek">0 次</span>
+      </div>
+      <div class="trend-item">
+        <span class="ti-label">本月打卡次数</span>
+        <span class="ti-val" id="trendMonth">0 次</span>
+      </div>
+      <div class="trend-item">
+        <span class="ti-label">累计打卡天数</span>
+        <span class="ti-val" id="trendTotal">0 天</span>
+      </div>
+      <div class="trend-item">
+        <span class="ti-label">总打卡次数</span>
+        <span class="ti-val" id="trendTotalCount">0 次</span>
+      </div>
+    </div>
+
+    <!-- 本周打卡柱状图 -->
+    <div class="section-title">📊 本周打卡柱状图</div>
+    <div class="progress-card">
+      <div class="bar-chart" id="weekBarChart"></div>
+    </div>
+
+    <div style="height: 20px;"></div>
+  </div>
+</div>
+
+<!-- ===== 设置页 ===== -->
+<div class="page" id="settingsPage">
+  <div class="header-bar">
+    <button style="background:none;border:none;color:var(--accent);font-size:20px;cursor:pointer;padding:0 8px 0 0;margin-right:8px;" onclick="switchTab('checkin')">←</button>
+    <div>
+      <h2>⚙️ 打卡设置</h2>
+    </div>
+  </div>
+  <div class="set-body">
+    <div class="set-desc">
+      设置你的早起和早睡目标时间（格式 <b>HH:MM:SS</b>，支持跨天）。<br>
+      在目标时间之前打卡，即为「早起 / 早睡成功」✅
+    </div>
+    <div class="set-row">
+      <label>早起打卡开始</label>
+      <input type="text" id="setMorningStart" value="04:00:00" placeholder="HH:MM:SS" inputmode="numeric" maxlength="8">
+    </div>
+    <div class="set-row">
+      <label>早起目标时间</label>
+      <input type="text" id="setMorningEnd" value="07:00:00" placeholder="HH:MM:SS" inputmode="numeric" maxlength="8">
+    </div>
+    <div class="set-row">
+      <label>早睡打卡开始</label>
+      <input type="text" id="setEveningStart" value="21:00:00" placeholder="HH:MM:SS" inputmode="numeric" maxlength="8">
+    </div>
+    <div class="set-row">
+      <label>早睡目标时间</label>
+      <input type="text" id="setEveningEnd" value="23:00:00" placeholder="HH:MM:SS" inputmode="numeric" maxlength="8">
+    </div>
+  </div>
+  <div class="set-actions">
+    <button class="btn-save" onclick="saveSettings()">保存设置</button>
+    <div class="clear-section">
+      <div class="cs-title">⚠️ 数据管理</div>
+      <button class="btn-danger" onclick="clearAllData()">🗑️ 清除全部数据</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 日历详情弹窗 ===== -->
+<div class="modal-overlay" id="dayDetailModal">
+  <div class="modal">
+    <h3 id="detailTitle"></h3>
+    <div class="modal-date" id="detailDate"></div>
+    <div id="detailBody"></div>
+    <div class="modal-actions" id="detailActions"></div>
+  </div>
+</div>
+
+<!-- ===== 底部导航 ===== -->
+<div class="tab-bar" id="tabBar">
+  <button class="tab-item active" onclick="switchTab('checkin')">
+    <span class="tab-icon">🏠</span>
+    <span>打卡</span>
+  </button>
+  <button class="tab-item" onclick="switchTab('calendar')">
+    <span class="tab-icon">📅</span>
+    <span>日历</span>
+  </button>
+  <button class="tab-item" onclick="switchTab('stats')">
+    <span class="tab-icon">📊</span>
+    <span>统计</span>
+  </button>
+  <button class="tab-item" onclick="switchTab('settings')">
+    <span class="tab-icon">⚙️</span>
+    <span>设置</span>
+  </button>
+  <button class="tab-item" onclick="openAchPanel()">
+    <span class="tab-icon">🏆</span>
+    <span>成就</span>
+  </button>
+</div>
+
+<script>
+/* ============ 常量 & 存储 ============ */
+const DEFAULTS = {
+  morningStart: '04:00:00',
+  morningEnd:   '07:00:00',
+  eveningStart: '21:00:00',
+  eveningEnd:   '23:00:00',
+};
+
+function loadSettings() {
+  try {
+    var s = localStorage.getItem('checkin_settings');
+    return s ? JSON.parse(s) : Object.assign({}, DEFAULTS);
+  } catch(e) { return Object.assign({}, DEFAULTS); }
+}
+function saveSettingsToStorage(s) {
+  localStorage.setItem('checkin_settings', JSON.stringify(s));
+}
+function loadRecords() {
+  try {
+    var s = localStorage.getItem('checkin_records');
+    return s ? JSON.parse(s) : [];
+  } catch(e) { return []; }
+}
+function saveRecords(records) {
+  localStorage.setItem('checkin_records', JSON.stringify(records));
+}
+
+/* ============ 时间工具 ============ */
+function p2(n) { return n < 10 ? '0' + n : '' + n; }
+function todayStr() {
+  var d = new Date();
+  return d.getFullYear() + '-' + p2(d.getMonth()+1) + '-' + p2(d.getDate());
+}
+function timeStr(d) {
+  return p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds());
+}
+function timeToSec(t) {
+  var p = (t || '').toString().split(':');
+  var h = parseInt(p[0], 10) || 0;
+  var m = parseInt(p[1], 10) || 0;
+  var s = parseInt(p[2], 10) || 0;
+  return h * 3600 + m * 60 + s;
+}
+// 兼容旧调用：返回分钟（向下取整）
+function timeToMin(t) { return Math.floor(timeToSec(t) / 60); }
+// 将秒数格式化为「X 分 Y 秒」/「X 分钟」
+function formatDuration(sec) {
+  sec = Math.abs(Math.round(sec));
+  var m = Math.floor(sec / 60);
+  var s = sec % 60;
+  if (s === 0) return m + ' 分钟';
+  return m + ' 分 ' + s + ' 秒';
+}
+// 判断当前秒数是否在 [start, end] 范围内，支持跨午夜
+function isInRange(currentSec, startStr, endStr) {
+  var s = timeToSec(startStr), e = timeToSec(endStr);
+  if (s <= e) return currentSec >= s && currentSec <= e;
+  // 跨午夜：如 22:00 ~ 02:00
+  return currentSec >= s || currentSec <= e;
+}
+
+/* ============ 判断当前应该打哪种卡 ============ */
+function getCheckinMode() {
+  var settings = loadSettings();
+  var now = new Date();
+  var currentSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+  var today = todayStr();
+  var records = loadRecords();
+  var morningDone = records.some(function(r) { return r.date === today && r.type === 'morning'; });
+  var eveningDone  = records.some(function(r) { return r.date === today && r.type === 'evening'; });
+  var inMorningRange = isInRange(currentSec, settings.morningStart, settings.morningEnd);
+  var inEveningRange = isInRange(currentSec, settings.eveningStart, settings.eveningEnd);
+  // 优先：在打卡窗口内且尚未打卡
+  if (inMorningRange && !morningDone) return 'morning';
+  if (inEveningRange && !eveningDone) return 'evening';
+  // 都没打：根据时间判断下一个该打的
+  if (!morningDone && !eveningDone) {
+    return currentSec < timeToSec(settings.eveningStart) ? 'morning' : 'evening';
+  }
+  // 还剩一个没打
+  if (!morningDone) return 'morning';
+  if (!eveningDone) return 'evening';
+  return 'done';
+}
+
+/* ============ 打卡状态判断 ============ */
+// 早起：在 morningEnd 之前打卡 = 成功（支持跨午夜，与早睡逻辑一致）
+function getMorningStatus(checkinSec, startSec, targetSec) {
+  var checkinAbs = checkinSec, targetAbs = targetSec;
+  if (startSec > targetSec) {
+    // 跨午夜：start > target（如 23:00 ~ 04:00）
+    if (checkinSec < startSec) checkinAbs = checkinSec + 86400;
+    targetAbs = targetSec + 86400;
+  }
+  var diff = targetAbs - checkinAbs;
+  if (diff >= 0) return { text: '✅ 早起成功，提前 ' + formatDuration(diff), cls: 'status-early', diffSec: diff };
+  return { text: '⚠️ 超过目标时间 ' + formatDuration(Math.abs(diff)), cls: 'status-late', diffSec: diff };
+}
+// 早睡：在 eveningEnd 之前打卡 = 成功，支持跨午夜
+function getEveningStatus(checkinSec, startSec, targetSec) {
+  var checkinAbs = checkinSec, targetAbs = targetSec;
+  if (startSec > targetSec) {
+    // 跨午夜：start > target（如 22:00 ~ 01:00）
+    if (checkinSec < startSec) checkinAbs = checkinSec + 86400;
+    targetAbs = targetSec + 86400;
+  }
+  var diff = targetAbs - checkinAbs;
+  if (diff >= 0) return { text: '✅ 早睡成功，提前 ' + formatDuration(diff), cls: 'status-early', diffSec: diff };
+  return { text: '⚠️ 超过目标时间 ' + formatDuration(Math.abs(diff)), cls: 'status-late', diffSec: diff };
+}
+
+/* ============ 渲染打卡按钮 ============ */
+function renderCheckinBtn() {
+  var mode = getCheckinMode();
+  var btn = document.getElementById('checkinBtn');
+  var hint = document.getElementById('checkinHint');
+  var result = document.getElementById('checkinResult');
+  var settings = loadSettings();
+  var now = new Date();
+  var currentSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+  var today = todayStr();
+  var records = loadRecords();
+
+  if (mode === 'morning') {
+    var startStr = settings.morningStart;
+    var endStr   = settings.morningEnd;
+    var inRange  = isInRange(currentSec, startStr, endStr);
+    btn.className = 'checkin-btn morning';
+    if (inRange) {
+      btn.textContent = '🌅 立即早起打卡';
+      btn.disabled = false;
+      hint.textContent = '打卡时间：' + startStr + ' ~ ' + endStr + '（目标 ' + endStr + '）';
+    } else {
+      btn.textContent = '⏳ 暂未开放';
+      btn.className = 'checkin-btn disabled';
+      btn.disabled = true;
+      hint.textContent = '早起打卡将在 ' + startStr + ' 开放';
+    }
+    result.classList.remove('show');
+  } else if (mode === 'evening') {
+    var startStr2 = settings.eveningStart;
+    var endStr2   = settings.eveningEnd;
+    var inRange2  = isInRange(currentSec, startStr2, endStr2);
+    btn.className = 'checkin-btn evening';
+    if (inRange2) {
+      btn.textContent = '🌙 立即早睡打卡';
+      btn.disabled = false;
+      hint.textContent = '打卡时间：' + startStr2 + ' ~ ' + endStr2 + '（目标 ' + endStr2 + '）';
+    } else {
+      btn.textContent = '⏳ 暂未开放';
+      btn.className = 'checkin-btn disabled';
+      btn.disabled = true;
+      hint.textContent = '早睡打卡将在 ' + startStr2 + ' 开放';
+    }
+    result.classList.remove('show');
+  } else {
+    // 今日打卡完成
+    btn.textContent = '✅ 今日打卡完成';
+    btn.className = 'checkin-btn disabled';
+    btn.disabled = true;
+    hint.textContent = '太棒了！今天早起和早睡都完成了 🎉';
+    var lastRecord = records.filter(function(r) { return r.date === today; }).sort(function(a,b) {
+      return b.timestamp - a.timestamp;
+    })[0];
+    if (lastRecord) {
+      var ct = lastRecord.time;
+      var checkinSec = timeToSec(ct);
+      var status;
+      if (lastRecord.type === 'morning') {
+        status = getMorningStatus(checkinSec, timeToSec(settings.morningStart), timeToSec(settings.morningEnd));
+      } else {
+        status = getEveningStatus(checkinSec, timeToSec(settings.eveningStart), timeToSec(settings.eveningEnd));
+      }
+      document.getElementById('checkinResultTime').textContent = ct;
+      document.getElementById('checkinResultStatus').innerHTML =
+        '<span class="' + status.cls + '">' + status.text + '</span>';
+      result.className = 'checkin-result show ' + status.cls;
+    }
+  }
+}
+
+/* ============ 打卡动作 ============ */
+function doCheckin() {
+  var mode = getCheckinMode();
+  if (mode === 'done') return;
+  var d = new Date();
+  var record = { date: todayStr(), type: mode, time: timeStr(d), timestamp: d.getTime() };
+  var records = loadRecords();
+  // 去重：同一天同类型只保留最新
+  var filtered = records.filter(function(r) { return !(r.date === record.date && r.type === record.type); });
+  filtered.push(record);
+  saveRecords(filtered);
+  var label = mode === 'morning' ? '早起' : '早睡';
+  showToast('✅ ' + label + '打卡成功！' + record.time);
+  renderCheckinBtn();
+  renderStats();
+  renderCalendar();
+  updateGreeting();
+  renderHomeExtra();
+  // 打卡成功奖励饼干
+  onCheckinSuccess();
+}
+function getGreeting() {
+  var h = new Date().getHours();
+  if (h < 5) return '夜深了，早点睡吧 🌙';
+  if (h < 8) return '早上好！今天也要早起打卡哦 ☀️';
+  if (h < 12) return '上午好，保持好状态 💪';
+  if (h < 14) return '中午好，记得午休 🍱';
+  if (h < 18) return '下午好，晚上记得早睡 🌆';
+  if (h < 21) return '晚上好，准备早睡打卡吧 🌙';
+  return '该准备休息了，记得早睡打卡 ✨';
+}
+function updateGreeting() {
+  document.getElementById('greeting').textContent = getGreeting();
+}
+
+/* ============ 时钟 ============ */
+function updateClock() {
+  var d = new Date();
+  document.getElementById('clockTime').textContent =
+    p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds());
+  var days = ['日','一','二','三','四','五','六'];
+  var dateStr = d.getFullYear() + '年' + (d.getMonth()+1) + '月' + d.getDate() + '日 星期' + days[d.getDay()];
+  document.getElementById('clockDate').textContent = dateStr;
+  document.getElementById('headerDate').textContent =
+    (d.getMonth()+1) + '月' + d.getDate() + '日 星期' + days[d.getDay()];
+  document.getElementById('headerTime').textContent = p2(d.getHours()) + ':' + p2(d.getMinutes());
+}
+function startClock() {
+  updateClock();
+  setInterval(function() {
+    updateClock();
+    // 每分钟整点刷新打卡按钮状态
+    var now = new Date();
+    if (now.getSeconds() === 0) renderCheckinBtn();
+  }, 1000);
+}
+
+/* ============ 统计 ============ */
+function renderStats() {
+  var records = loadRecords();
+  // 打卡完成率：有打卡记录的日期中，早晚都完成的比例
+  var dateSet = {};
+  records.forEach(function(r) { dateSet[r.date] = true; });
+  var dateKeys = Object.keys(dateSet);
+  var complete = 0;
+  dateKeys.forEach(function(ds) {
+    var hasM = records.some(function(r) { return r.date === ds && r.type === 'morning'; });
+    var hasE = records.some(function(r) { return r.date === ds && r.type === 'evening'; });
+    if (hasM && hasE) complete++;
+  });
+  var rate = dateKeys.length > 0 ? Math.round(complete / dateKeys.length * 100) : 0;
+  document.getElementById('statRate').innerHTML = rate + '<span class="unit">%</span>';
+
+  // 平均早起提前时长（秒级，跨午夜友好）
+  var settings = loadSettings();
+  var mStart = timeToSec(settings.morningStart);
+  var mTarget = timeToSec(settings.morningEnd);
+  var earlySecs = [];
+  records.filter(function(r) { return r.type === 'morning'; }).forEach(function(r) {
+    var s = getMorningStatus(timeToSec(r.time), mStart, mTarget);
+    if (s.diffSec >= 0) earlySecs.push(s.diffSec);
+  });
+  if (earlySecs.length > 0) {
+    var avg = Math.round(earlySecs.reduce(function(a,b){return a+b;},0) / earlySecs.length);
+    document.getElementById('statEarlyAvg').textContent = formatDuration(avg);
+  } else {
+    document.getElementById('statEarlyAvg').textContent = '--';
+  }
+
+  // 平均早睡提前时长（秒级）
+  var eStart = timeToSec(settings.eveningStart);
+  var eTarget = timeToSec(settings.eveningEnd);
+  var sleepSecs = [];
+  records.filter(function(r) { return r.type === 'evening'; }).forEach(function(r) {
+    var s = getEveningStatus(timeToSec(r.time), eStart, eTarget);
+    if (s.diffSec >= 0) sleepSecs.push(s.diffSec);
+  });
+  if (sleepSecs.length > 0) {
+    var avg2 = Math.round(sleepSecs.reduce(function(a,b){return a+b;},0) / sleepSecs.length);
+    document.getElementById('statSleepAvg').textContent = formatDuration(avg2);
+  } else {
+    document.getElementById('statSleepAvg').textContent = '--';
+  }
+
+  // 连续达标天数（从今天往前数，早晚都完成才算）
+  var streak = 0;
+  var today = new Date();
+  for (var i = 0; i < 365; i++) {
+    var d = new Date(today);
+    d.setDate(d.getDate() - i);
+    var ds = d.getFullYear() + '-' + p2(d.getMonth()+1) + '-' + p2(d.getDate());
+    var hasBoth = records.some(function(r){return r.date===ds&&r.type==='morning';}) &&
+                  records.some(function(r){return r.date===ds&&r.type==='evening';});
+    if (hasBoth) streak++; else break;
+  }
+  document.getElementById('statStreak').innerHTML = streak + '<span class="unit"> 天</span>';
+
+  // === 统计页扩展：热力图 + 最佳记录 + 趋势 ===
+  renderHeatmap(records);
+  renderBestRecords(records, settings);
+  renderTrends(records);
+  renderWeekBarChart(records);
+}
+
+/* ============ 每日好句 ============ */
+var QUOTES = [
+  { text: '早睡早起，使人健康、富有而明智。', author: '—— 富兰克林' },
+  { text: '清晨的阳光是对早起者最好的奖赏。', author: '—— 谚语' },
+  { text: '一天之计在于晨，一年之计在于春。', author: '—— 古训' },
+  { text: '早睡早起是最明智的养生之道。', author: '—— 希波克拉底' },
+  { text: '睡眠是身体的维修时间，别让它加班。', author: '—— 佚名' },
+  { text: '每个清晨都是一个新的开始，别辜负它。', author: '—— 佚名' },
+  { text: '自律给我自由，从早睡早起开始。', author: '—— 佚名' },
+  { text: '你怎样度过早晨，就怎样度过一生。', author: '—— 佚名' },
+  { text: '早起的鸟儿有虫吃，早起的人儿有梦追。', author: '—— 谚语' },
+  { text: '健康的身体是灵魂的客栈，早睡早起是最好的装修。', author: '—— 佚名' },
+  { text: '晚上少看一小时手机，早上多享受一小时清晨。', author: '—— 佚名' },
+  { text: '今天早睡，是对明天最好的投资。', author: '—— 佚名' },
+  { text: '清晨的世界是安静的，那是属于你自己的时间。', author: '—— 佚名' },
+  { text: '坚持早睡早起 21 天，你会遇见更好的自己。', author: '—— 佚名' },
+  { text: '人生如梦，但别在梦里虚度光阴。早睡早起，清醒地活。', author: '—— 佚名' },
+];
+function getDailyQuote() {
+  // 用日期作为种子，保证同一天显示同一句
+  var d = new Date();
+  var seed = d.getFullYear() * 10000 + (d.getMonth()+1) * 100 + d.getDate();
+  return QUOTES[seed % QUOTES.length];
+}
+function renderQuote() {
+  var q = getDailyQuote();
+  document.getElementById('quoteText').textContent = '"' + q.text + '"';
+  document.getElementById('quoteAuthor').textContent = q.author;
+}
+function refreshQuote() {
+  var q = QUOTES[Math.floor(Math.random() * QUOTES.length)];
+  document.getElementById('quoteText').textContent = '"' + q.text + '"';
+  document.getElementById('quoteAuthor').textContent = q.author;
+}
+
+/* ============ 首页：今日进度 + 本周概览 + 最近记录 ============ */
+function renderHomeExtra() {
+  var records = loadRecords();
+  var settings = loadSettings();
+  var today = todayStr();
+  var now = new Date();
+
+  // 今日进度
+  var hasM = records.some(function(r){ return r.date === today && r.type === 'morning'; });
+  var hasE = records.some(function(r){ return r.date === today && r.type === 'evening'; });
+  var mEl = document.getElementById('homeMorningStatus');
+  var eEl = document.getElementById('homeEveningStatus');
+  var mBar = document.getElementById('homeMorningBar');
+  var eBar = document.getElementById('homeEveningBar');
+  if (hasM) {
+    var mRec = records.find(function(r){ return r.date === today && r.type === 'morning'; });
+    mEl.textContent = '✅ ' + mRec.time;
+    mEl.style.color = 'var(--green)';
+    mBar.style.width = '100%';
+  } else {
+    mEl.textContent = '未打卡';
+    mEl.style.color = 'var(--text2)';
+    mBar.style.width = '0%';
+  }
+  if (hasE) {
+    var eRec = records.find(function(r){ return r.date === today && r.type === 'evening'; });
+    eEl.textContent = '✅ ' + eRec.time;
+    eEl.style.color = 'var(--green)';
+    eBar.style.width = '100%';
+  } else {
+    eEl.textContent = '未打卡';
+    eEl.style.color = 'var(--text2)';
+    eBar.style.width = '0%';
+  }
+
+  // 本周打卡（周一到周日）
+  var dayOfWeek = now.getDay() === 0 ? 6 : now.getDay() - 1; // 周一=0
+  var weekStart = new Date(now);
+  weekStart.setDate(now.getDate() - dayOfWeek);
+  var weekLabels = ['一','二','三','四','五','六','日'];
+  var weekHtml = '';
+  for (var i = 0; i < 7; i++) {
+    var wd = new Date(weekStart);
+    wd.setDate(weekStart.getDate() + i);
+    var ds = wd.getFullYear() + '-' + p2(wd.getMonth()+1) + '-' + p2(wd.getDate());
+    var wHasM = records.some(function(r){ return r.date === ds && r.type === 'morning'; });
+    var wHasE = records.some(function(r){ return r.date === ds && r.type === 'evening'; });
+    var cls = 'week-circle';
+    if (wHasM && wHasE) cls += ' both';
+    else if (wHasM || wHasE) cls += ' one';
+    if (ds === today) cls += ' today-cell';
+    var label = wHasM && wHasE ? '✓' : (wHasM || wHasE ? '半' : wd.getDate());
+    weekHtml += '<div class="week-cell"><span class="week-label">' + weekLabels[i] + '</span><div class="' + cls + '">' + label + '</div></div>';
+  }
+  document.getElementById('homeWeekGrid').innerHTML = weekHtml;
+
+  // 最近7天记录
+  var recentHtml = '';
+  for (var j = 0; j < 7; j++) {
+    var rd = new Date(now);
+    rd.setDate(now.getDate() - j);
+    var rds = rd.getFullYear() + '-' + p2(rd.getMonth()+1) + '-' + p2(rd.getDate());
+    var rHasM = records.some(function(r){ return r.date === rds && r.type === 'morning'; });
+    var rHasE = records.some(function(r){ return r.date === rds && r.type === 'evening'; });
+    var dateLabel = (j === 0 ? '今天' : (j === 1 ? '昨天' : (rd.getMonth()+1) + '/' + rd.getDate()));
+    var mTag = rHasM ? '<span class="mr-tag m-done">早起</span>' : '<span class="mr-tag miss">早起</span>';
+    var eTag = rHasE ? '<span class="mr-tag e-done">早睡</span>' : '<span class="mr-tag miss">早睡</span>';
+    recentHtml += '<div class="mini-record"><span class="mr-date">' + dateLabel + '</span><div class="mr-tags">' + mTag + eTag + '</div></div>';
+  }
+  document.getElementById('homeRecentList').innerHTML = recentHtml;
+}
+
+/* ============ 统计页：热力图 ============ */
+function renderHeatmap(records) {
+  var now = new Date();
+  var year = now.getFullYear();
+  var month = now.getMonth();
+  var firstDay = new Date(year, month, 1).getDay();
+  var daysInMonth = new Date(year, month + 1, 0).getDate();
+  var today = todayStr();
+  var html = '';
+  // 表头
+  var days = ['日','一','二','三','四','五','六'];
+  days.forEach(function(d) { html += '<div class="cal-day-header">' + d + '</div>'; });
+  // 空白
+  for (var i = 0; i < firstDay; i++) html += '<div class="heat-cell future"></div>';
+  for (var d = 1; d <= daysInMonth; d++) {
+    var ds = year + '-' + p2(month+1) + '-' + p2(d);
+    var hasM = records.some(function(r){ return r.date === ds && r.type === 'morning'; });
+    var hasE = records.some(function(r){ return r.date === ds && r.type === 'evening'; });
+    var cls = 'heat-cell';
+    if (hasM && hasE) cls += ' h4';
+    else if (hasM || hasE) cls += ' h2';
+    else {
+      var thisDate = new Date(year, month, d);
+      var now2 = new Date(); now2.setHours(0,0,0,0);
+      if (thisDate < now2) cls += ' h1';
+      else cls += ' future';
+    }
+    html += '<div class="' + cls + '"></div>';
+  }
+  document.getElementById('heatGrid').innerHTML = html;
+}
+
+/* ============ 统计页：最佳记录 ============ */
+function renderBestRecords(records, settings) {
+  // 最早早起
+  var morningRecs = records.filter(function(r){ return r.type === 'morning'; });
+  if (morningRecs.length > 0) {
+    var bestM = morningRecs.reduce(function(a, b) {
+      return timeToSec(a.time) < timeToSec(b.time) ? a : b;
+    });
+    document.getElementById('bestMorningVal').textContent = bestM.time;
+    document.getElementById('bestMorningDesc').textContent = bestM.date + ' 打卡';
+  }
+
+  // 最早早睡
+  var eveningRecs = records.filter(function(r){ return r.type === 'evening'; });
+  if (eveningRecs.length > 0) {
+    var bestE = eveningRecs.reduce(function(a, b) {
+      return timeToSec(a.time) < timeToSec(b.time) ? a : b;
+    });
+    document.getElementById('bestEveningVal').textContent = bestE.time;
+    document.getElementById('bestEveningDesc').textContent = bestE.date + ' 打卡';
+  }
+
+  // 最长连续达标
+  var maxStreak = 0;
+  var streakStart = '';
+  var tempStreak = 0;
+  var tempStart = '';
+  var sortedDates = Object.keys(records.reduce(function(acc, r) {
+    acc[r.date] = true; return acc;
+  }, {})).sort();
+  // 计算最长连续
+  var dateSet = {};
+  records.forEach(function(r) {
+    if (!dateSet[r.date]) dateSet[r.date] = {};
+    dateSet[r.date][r.type] = true;
+  });
+  var allDates = Object.keys(dateSet).sort();
+  var curStreak = 0;
+  var curStart = '';
+  for (var i = 0; i < allDates.length; i++) {
+    var ds = allDates[i];
+    if (dateSet[ds].morning && dateSet[ds].evening) {
+      if (curStreak === 0) curStart = ds;
+      curStreak++;
+      if (curStreak > maxStreak) {
+        maxStreak = curStreak;
+        streakStart = curStart;
+      }
+    } else {
+      curStreak = 0;
+    }
+  }
+  if (maxStreak > 0) {
+    document.getElementById('bestStreakVal').textContent = maxStreak + '天';
+    document.getElementById('bestStreakDesc').textContent = '从 ' + streakStart + ' 开始';
+  }
+}
+
+/* ============ 统计页：打卡趋势 ============ */
+function renderTrends(records) {
+  var now = new Date();
+  // 本周打卡次数
+  var dayOfWeek = now.getDay() === 0 ? 6 : now.getDay() - 1;
+  var weekStart = new Date(now);
+  weekStart.setDate(now.getDate() - dayOfWeek);
+  weekStart.setHours(0,0,0,0);
+  var weekCount = records.filter(function(r) {
+    var rd = new Date(r.timestamp);
+    return rd >= weekStart;
+  }).length;
+  document.getElementById('trendWeek').textContent = weekCount + ' 次';
+
+  // 本月打卡次数
+  var curMonth = now.getFullYear() + '-' + p2(now.getMonth()+1);
+  var monthCount = records.filter(function(r) {
+    return r.date.startsWith(curMonth);
+  }).length;
+  document.getElementById('trendMonth').textContent = monthCount + ' 次';
+
+  // 累计打卡天数
+  var dateSet = {};
+  records.forEach(function(r) { dateSet[r.date] = true; });
+  document.getElementById('trendTotal').textContent = Object.keys(dateSet).length + ' 天';
+
+  // 总打卡次数
+  document.getElementById('trendTotalCount').textContent = records.length + ' 次';
+}
+
+/* ============ 日历页：当月统计摘要 ============ */
+function renderMonthSummary() {
+  var records = loadRecords();
+  var monthStr = calYear + '-' + p2(calMonth + 1);
+  var monthRecs = records.filter(function(r) { return r.date.startsWith(monthStr); });
+  var daySet = {};
+  monthRecs.forEach(function(r) {
+    if (!daySet[r.date]) daySet[r.date] = {};
+    daySet[r.date][r.type] = true;
+  });
+  var dayCount = Object.keys(daySet).length;
+  var mCount = monthRecs.filter(function(r){ return r.type === 'morning'; }).length;
+  var eCount = monthRecs.filter(function(r){ return r.type === 'evening'; }).length;
+  var bothCount = 0;
+  Object.keys(daySet).forEach(function(ds) {
+    if (daySet[ds].morning && daySet[ds].evening) bothCount++;
+  });
+  var daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+  var rate = daysInMonth > 0 ? Math.round(bothCount / daysInMonth * 100) : 0;
+
+  document.getElementById('msDays').textContent = dayCount;
+  document.getElementById('msMorning').textContent = mCount;
+  document.getElementById('msEvening').textContent = eCount;
+  document.getElementById('msRate').textContent = rate + '%';
+}
+
+/* ============ 日历页：打卡激励卡 ============ */
+function renderCalMotivation() {
+  var records = loadRecords();
+  var el = document.getElementById('calMotivation');
+  var monthStr = calYear + '-' + p2(calMonth + 1);
+  var monthRecs = records.filter(function(r) { return r.date.startsWith(monthStr); });
+  var bothCount = 0;
+  var daySet = {};
+  monthRecs.forEach(function(r) {
+    if (!daySet[r.date]) daySet[r.date] = {};
+    daySet[r.date][r.type] = true;
+  });
+  Object.keys(daySet).forEach(function(ds) {
+    if (daySet[ds].morning && daySet[ds].evening) bothCount++;
+  });
+  var daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+  var isCurMonth = (calYear === new Date().getFullYear() && calMonth === new Date().getMonth());
+
+  var icon, color, title, desc;
+  if (bothCount >= 21) {
+    icon = '🏆'; color = 'rgba(74,222,128,0.15)';
+    title = '打卡达人！';
+    desc = '本月已达标 ' + bothCount + ' 天，继续保持！';
+  } else if (bothCount >= 14) {
+    icon = '🔥'; color = 'rgba(251,191,36,0.15)';
+    title = '坚持就是胜利！';
+    desc = '本月已达标 ' + bothCount + ' 天，再接再厉！';
+  } else if (bothCount >= 7) {
+    icon = '💪'; color = 'rgba(56,189,248,0.15)';
+    title = '已经养成习惯！';
+    desc = '本月已达标 ' + bothCount + ' 天，继续保持！';
+  } else if (bothCount > 0) {
+    icon = '🌱'; color = 'rgba(167,139,250,0.15)';
+    title = '好的开始！';
+    desc = '本月已达标 ' + bothCount + ' 天，继续加油！';
+  } else {
+    icon = '🎯'; color = 'rgba(255,255,255,0.06)';
+    title = isCurMonth ? '从今天开始打卡吧！' : '本月暂无打卡记录';
+    desc = isCurMonth ? '坚持 21 天就能养成好习惯' : '翻到其他月份看看吧';
+  }
+  el.innerHTML = '<div class="mc-icon" style="background:' + color + ';">' + icon + '</div><div class="mc-text"><div class="mc-title">' + title + '</div><div class="mc-desc">' + desc + '</div></div>';
+}
+
+/* ============ 统计页：本周打卡柱状图 ============ */
+function renderWeekBarChart(records) {
+  var now = new Date();
+  var dayOfWeek = now.getDay() === 0 ? 6 : now.getDay() - 1;
+  var weekStart = new Date(now);
+  weekStart.setDate(now.getDate() - dayOfWeek);
+  var weekLabels = ['一','二','三','四','五','六','日'];
+  var html = '';
+  var maxCount = 2;
+  for (var i = 0; i < 7; i++) {
+    var wd = new Date(weekStart);
+    wd.setDate(weekStart.getDate() + i);
+    var ds = wd.getFullYear() + '-' + p2(wd.getMonth()+1) + '-' + p2(wd.getDate());
+    var mCount = records.some(function(r){ return r.date === ds && r.type === 'morning'; }) ? 1 : 0;
+    var eCount = records.some(function(r){ return r.date === ds && r.type === 'evening'; }) ? 1 : 0;
+    var total = mCount + eCount;
+    var mHeight = mCount > 0 ? 45 : 0;
+    var eHeight = eCount > 0 ? 45 : 0;
+    html += '<div class="bar-col">';
+    html += '<div class="bar-count">' + (total > 0 ? total : '') + '</div>';
+    html += '<div class="bar-wrap">';
+    if (eCount > 0) html += '<div class="bar evening" style="height:' + eHeight + '%;"></div>';
+    if (mCount > 0) html += '<div class="bar morning" style="height:' + mHeight + '%;"></div>';
+    if (total === 0) html += '<div class="bar" style="height:3px;background:rgba(255,255,255,0.06);"></div>';
+    html += '</div>';
+    html += '<div class="bar-label">' + weekLabels[i] + '</div>';
+    html += '</div>';
+  }
+  document.getElementById('weekBarChart').innerHTML = html;
+}
+
+/* ============ 日历 ============ */
+var calYear, calMonth;
+function initCalendar() {
+  var now = new Date();
+  calYear = now.getFullYear();
+  calMonth = now.getMonth();
+  renderCalendar();
+}
+function changeMonth(delta) {
+  calMonth += delta;
+  if (calMonth > 11) { calMonth = 0; calYear++; }
+  if (calMonth < 0) { calMonth = 11; calYear--; }
+  renderCalendar();
+}
+function renderCalendar() {
+  var label = document.getElementById('calMonthLabel');
+  label.textContent = calYear + '年' + (calMonth + 1) + '月';
+  var days = ['日','一','二','三','四','五','六'];
+  var html = '';
+  days.forEach(function(d) {
+    html += '<div class="cal-day-header">' + d + '</div>';
+  });
+  var firstDay = new Date(calYear, calMonth, 1).getDay();
+  var daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+  var today = todayStr();
+  var records = loadRecords();
+  // 前置空白格
+  for (var i = 0; i < firstDay; i++) {
+    html += '<div class="cal-day empty"></div>';
+  }
+  // 日期格
+  for (var d = 1; d <= daysInMonth; d++) {
+    var ds = calYear + '-' + p2(calMonth + 1) + '-' + p2(d);
+    var hasM = records.some(function(r) { return r.date === ds && r.type === 'morning'; });
+    var hasE = records.some(function(r) { return r.date === ds && r.type === 'evening'; });
+    var cls = 'cal-day';
+    if (ds === today) cls += ' today';
+    if (hasM && hasE) cls += ' has-both';
+    else if (hasM || hasE) cls += ' has-one';
+    // 过去日期且无打卡 → 灰色
+    var thisDate = new Date(calYear, calMonth, d);
+    var now2 = new Date();
+    now2.setHours(0,0,0,0);
+    if (thisDate < now2 && !hasM && !hasE && ds !== today) cls += ' missed';
+    html += '<div class="' + cls + '" onclick="openDayDetail(\'' + ds + '\')">';
+    html += '<span>' + d + '</span>';
+    if (hasM || hasE) {
+      html += '<div class="cal-dots">';
+      if (hasM) html += '<div class="cal-dot morning"></div>';
+      if (hasE) html += '<div class="cal-dot evening"></div>';
+      html += '</div>';
+    }
+    html += '</div>';
+  }
+  // 尾部空白格补齐
+  var totalCells = firstDay + daysInMonth;
+  var remainder = totalCells % 7;
+  if (remainder > 0) {
+    for (var i = remainder; i < 7; i++) {
+      html += '<div class="cal-day empty"></div>';
+    }
+  }
+  document.getElementById('calGrid').innerHTML = html;
+  // 同步更新当月统计摘要和激励卡
+  renderMonthSummary();
+  renderCalMotivation();
+}
+
+/* ============ 日历详情弹窗 ============ */
+function openDayDetail(dateStr) {
+  var records = loadRecords();
+  var dayRecords = records.filter(function(r) { return r.date === dateStr; });
+  var hasM = dayRecords.find(function(r) { return r.type === 'morning'; });
+  var hasE = dayRecords.find(function(r) { return r.type === 'evening'; });
+
+  document.getElementById('detailTitle').textContent = '📋 打卡详情';
+  document.getElementById('detailDate').textContent = dateStr;
+
+  var body = document.getElementById('detailBody');
+  body.innerHTML = '';
+
+  // 早起记录行
+  var row1 = document.createElement('div');
+  row1.className = 'modal-record';
+  row1.innerHTML = '<span class="rec-label rec-morning">🌅 早起</span>';
+  row1.innerHTML += hasM ? '<span class="rec-time rec-morning">' + hasM.time + '</span>' : '<span class="rec-time rec-none">未打卡</span>';
+  body.appendChild(row1);
+
+  // 早睡记录行
+  var row2 = document.createElement('div');
+  row2.className = 'modal-record';
+  row2.innerHTML = '<span class="rec-label rec-evening">🌙 早睡</span>';
+  row2.innerHTML += hasE ? '<span class="rec-time rec-evening">' + hasE.time + '</span>' : '<span class="rec-time rec-none">未打卡</span>';
+  body.appendChild(row2);
+
+  // 操作按钮
+  var actions = document.getElementById('detailActions');
+  actions.innerHTML = '';
+
+  if (hasM) {
+    var btnM = document.createElement('button');
+    btnM.className = 'modal-btn danger';
+    btnM.textContent = '🗑️ 删除早起记录';
+    btnM.onclick = function() { deleteRecord(dateStr, 'morning'); };
+    actions.appendChild(btnM);
+  }
+  if (hasE) {
+    var btnE = document.createElement('button');
+    btnE.className = 'modal-btn danger';
+    btnE.textContent = '🗑️ 删除早睡记录';
+    btnE.onclick = function() { deleteRecord(dateStr, 'evening'); };
+    actions.appendChild(btnE);
+  }
+  if (hasM || hasE) {
+    var btnAll = document.createElement('button');
+    btnAll.className = 'modal-btn danger';
+    btnAll.textContent = '🗑️ 删除当日所有记录';
+    btnAll.onclick = function() { deleteRecord(dateStr, 'both'); };
+    actions.appendChild(btnAll);
+  }
+  var btnCancel = document.createElement('button');
+  btnCancel.className = 'modal-btn cancel';
+  btnCancel.textContent = '取消';
+  btnCancel.onclick = closeDayDetail;
+  actions.appendChild(btnCancel);
+
+  document.getElementById('dayDetailModal').classList.add('show');
+}
+function closeDayDetail() {
+  document.getElementById('dayDetailModal').classList.remove('show');
+}
+
+function deleteRecord(dateStr, type) {
+  var records = loadRecords();
+  if (type === 'both') {
+    if (!confirm('确定要删除 ' + dateStr + ' 的所有打卡记录吗？')) return;
+    var filtered = records.filter(function(r) { return r.date !== dateStr; });
+    saveRecords(filtered);
+    showToast('🗑️ 已删除 ' + dateStr + ' 的所有记录');
+  } else {
+    var label = type === 'morning' ? '早起' : '早睡';
+    if (!confirm('确定要删除 ' + dateStr + ' 的' + label + '记录吗？')) return;
+    var filtered2 = records.filter(function(r) { return !(r.date === dateStr && r.type === type); });
+    saveRecords(filtered2);
+    showToast('🗑️ 已删除' + label + '记录');
+  }
+  closeDayDetail();
+  renderCheckinBtn();
+  renderStats();
+  renderCalendar();
+  updateGreeting();
+}
+
+/* ============ 全局数据清除（统一入口） ============ */
+function clearAllData() {
+  var records = loadRecords();
+  var settings = loadSettings();
+  var hasRecords = records.length > 0;
+  var hasCustomSettings = JSON.stringify(settings) !== JSON.stringify(DEFAULTS);
+
+  if (!hasRecords && !hasCustomSettings) {
+    showToast('暂无数据可清除');
+    return;
+  }
+
+  // 第一次确认
+  if (!confirm('⚠️ 确定要清除所有打卡记录吗？\n\n此操作不可恢复！')) return;
+
+  // 第二次确认：是否同时清除设置
+  if (hasCustomSettings && confirm('是否同时清除自定义设置？\n\n【确定】清除记录+设置（恢复默认）\n【取消】仅清除打卡记录')) {
+    localStorage.removeItem('checkin_records');
+    localStorage.removeItem('checkin_settings');
+    showToast('⚠️ 全部数据已清除，正在重载...');
+    setTimeout(function() { location.reload(); }, 1000);
+  } else {
+    localStorage.removeItem('checkin_records');
+    showToast('🗑️ 所有打卡记录已清除');
+    switchTab('checkin');
+    renderCheckinBtn();
+    renderStats();
+    renderCalendar();
+    updateGreeting();
+    renderHomeExtra();
+  }
+}
+
+/* ============ 主题色随时间变化 ============ */
+// 6 套主题色，根据时间段动态切换
+var THEMES = [
+  // 0-5 深夜：深紫蓝
+  { bg: '#0f0a1e', card: '#1a1233', accent: '#a78bfa', accent2: '#7c3aed', green: '#4ade80' },
+  // 5-8 黎明：橙粉
+  { bg: '#1e1124', card: '#2a1a35', accent: '#fb923c', accent2: '#f472b6', green: '#4ade80' },
+  // 8-12 上午：天蓝
+  { bg: '#0c1a2e', card: '#16273d', accent: '#38bdf8', accent2: '#818cf8', green: '#4ade80' },
+  // 12-14 中午：暖金
+  { bg: '#1a1510', card: '#2a2218', accent: '#fbbf24', accent2: '#f59e0b', green: '#4ade80' },
+  // 14-18 下午：青绿
+  { bg: '#0a1e1a', card: '#143028', accent: '#2dd4bf', accent2: '#14b8a6', green: '#4ade80' },
+  // 18-21 傍晚：玫红
+  { bg: '#1e1020', card: '#2e1a30', accent: '#f472b6', accent2: '#e879f9', green: '#4ade80' },
+  // 21-24 夜晚：靛蓝
+  { bg: '#0f172a', card: '#1e293b', accent: '#818cf8', accent2: '#6366f1', green: '#4ade80' },
+];
+function getThemeIndex() {
+  var h = new Date().getHours();
+  if (h < 5) return 0;
+  if (h < 8) return 1;
+  if (h < 12) return 2;
+  if (h < 14) return 3;
+  if (h < 18) return 4;
+  if (h < 21) return 5;
+  return 6;
+}
+function applyTheme() {
+  var theme = THEMES[getThemeIndex()];
+  var root = document.documentElement;
+  root.style.setProperty('--bg', theme.bg);
+  root.style.setProperty('--card', theme.card);
+  root.style.setProperty('--accent', theme.accent);
+  root.style.setProperty('--accent2', theme.accent2);
+  root.style.setProperty('--green', theme.green);
+}
+
+/* ============ 花瓣飘落 ============ */
+var PETAL_COLORS = ['#f472b6','#fb923c','#fbbf24','#38bdf8','#a78bfa','#2dd4bf','#f87171','#c4b5fd','#fda4af','#7dd3fc'];
+var petalTimer = null;
+function createPetal() {
+  var petal = document.createElement('div');
+  petal.className = 'petal';
+  var size = 8 + Math.random() * 12;
+  var color = PETAL_COLORS[Math.floor(Math.random() * PETAL_COLORS.length)];
+  var left = Math.random() * 100;
+  var duration = 5 + Math.random() * 5;
+  var delay = Math.random() * 2;
+  var drift = (Math.random() - 0.5) * 80;
+  petal.style.width = size + 'px';
+  petal.style.height = size + 'px';
+  petal.style.background = color;
+  petal.style.left = left + '%';
+  petal.style.animationDuration = duration + 's';
+  petal.style.animationDelay = delay + 's';
+  petal.style.setProperty('--drift', drift + 'px');
+  document.getElementById('petalLayer').appendChild(petal);
+  // 部分花瓣可交互
+  makePetalInteractive(petal);
+  // 动画结束后移除
+  setTimeout(function() {
+    if (petal.parentNode) petal.parentNode.removeChild(petal);
+  }, (duration + delay) * 1000);
+}
+function startPetals() {
+  var layer = document.getElementById('petalLayer');
+  if (!layer) return;
+  layer.style.display = 'block';
+  // 清除旧花瓣
+  layer.innerHTML = '';
+  // 初始生成一批
+  for (var i = 0; i < 8; i++) {
+    setTimeout(createPetal, i * 300);
+  }
+  // 持续生成
+  if (petalTimer) clearInterval(petalTimer);
+  petalTimer = setInterval(function() {
+    createPetal();
+  }, 600);
+}
+function stopPetals() {
+  if (petalTimer) {
+    clearInterval(petalTimer);
+    petalTimer = null;
+  }
+  var layer = document.getElementById('petalLayer');
+  if (layer) {
+    layer.style.display = 'none';
+    layer.innerHTML = '';
+  }
+}
+
+/* ============ 页面切换 ============ */
+function switchTab(tab) {
+  // 隐藏所有页面
+  ['checkinPage','calendarPage','statsPage','settingsPage'].forEach(function(id) {
+    document.getElementById(id).classList.remove('show');
+  });
+  // 取消所有 tab 高亮
+  var items = document.querySelectorAll('.tab-item');
+  items.forEach(function(item) { item.classList.remove('active'); });
+
+  if (tab === 'checkin') {
+    document.getElementById('checkinPage').classList.add('show');
+    items[0].classList.add('active');
+    renderHomeExtra();
+    startPetals();
+  } else if (tab === 'calendar') {
+    stopPetals();
+    document.getElementById('calendarPage').classList.add('show');
+    items[1].classList.add('active');
+    renderCalendar();
+  } else if (tab === 'stats') {
+    stopPetals();
+    document.getElementById('statsPage').classList.add('show');
+    items[2].classList.add('active');
+    renderStats();
+  } else if (tab === 'settings') {
+    stopPetals();
+    document.getElementById('settingsPage').classList.add('show');
+    items[3].classList.add('active');
+    loadSettingsIntoForm();
+  }
+}
+
+/* ============ 设置 ============ */
+function loadSettingsIntoForm() {
+  var s = loadSettings();
+  document.getElementById('setMorningStart').value = s.morningStart;
+  document.getElementById('setMorningEnd').value   = s.morningEnd;
+  document.getElementById('setEveningStart').value = s.eveningStart;
+  document.getElementById('setEveningEnd').value   = s.eveningEnd;
+}
+function saveSettings() {
+  // 解析并校验 HH:MM 或 HH:MM:SS，统一归一化为 HH:MM:SS
+  function parse(id) {
+    var v = document.getElementById(id).value.trim();
+    if (!/^\d{1,2}:\d{2}(:\d{2})?$/.test(v)) return null;
+    var parts = v.split(':');
+    var h = parseInt(parts[0], 10), m = parseInt(parts[1], 10), sec = parts[2] ? parseInt(parts[2], 10) : 0;
+    if (h > 23 || m > 59 || sec > 59) return null;
+    return p2(h) + ':' + p2(m) + ':' + p2(sec);
+  }
+  var ms = parse('setMorningStart'), me = parse('setMorningEnd');
+  var es = parse('setEveningStart'), ee = parse('setEveningEnd');
+  if (!ms || !me || !es || !ee) {
+    showToast('⚠️ 时间格式应为 HH:MM:SS，且时≤23、分/秒≤59');
+    return;
+  }
+  var s = { morningStart: ms, morningEnd: me, eveningStart: es, eveningEnd: ee };
+  saveSettingsToStorage(s);
+  showToast('⚙️ 设置已保存');
+  switchTab('checkin');
+}
+
+/* ============ Toast ============ */
+function showToast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(function() { t.classList.remove('show'); }, 2500);
+}
+
+/* ============ 初始化 ============ */
+/* ============ 宠物 & 饼干 & 成就 系统 ============ */
+var PET_DATA_KEY = 'checkin_pets';
+var ACH_DATA_KEY = 'checkin_achievements';
+
+function loadPetData() {
+  try {
+    var s = localStorage.getItem(PET_DATA_KEY);
+    if (s) return JSON.parse(s);
+  } catch(e) {}
+  return {
+    cat: { name: '橘橘', affinity: 0, x: 30, y: 60 },
+    dog: { name: '旺财', affinity: 0, x: 70, y: 65 },
+    dogCookies: 0,
+    catCookies: 0,
+    totalCatCookiesEarned: 0,
+    totalDogCookiesEarned: 0,
+    totalCheckins: 0,
+    unlockedAch: []
+  };
+}
+function savePetData(data) {
+  localStorage.setItem(PET_DATA_KEY, JSON.stringify(data));
+}
+
+/* === 饼干变体解锁（累计获得 → 解锁新颜色/动物造型） === */
+var COOKIE_VARIANTS = {
+  cat: [
+    { threshold: 0,   emoji: '🐟', name: '小鱼干' },
+    { threshold: 10,  emoji: '🐠', name: '热带鱼' },
+    { threshold: 25,  emoji: '🦐', name: '大虾' },
+    { threshold: 50,  emoji: '🦑', name: '小章鱼' },
+    { threshold: 100, emoji: '🐙', name: '大章鱼' },
+  ],
+  dog: [
+    { threshold: 0,   emoji: '🦴', name: '骨头' },
+    { threshold: 10,  emoji: '🍖', name: '肉骨头' },
+    { threshold: 25,  emoji: '🥓', name: '培根' },
+    { threshold: 50,  emoji: '🌭', name: '热狗' },
+    { threshold: 100, emoji: '🥩', name: '牛排' },
+  ],
+};
+function getCurrentCookieVariant(type) {
+  var data = loadPetData();
+  var total = type === 'cat' ? (data.totalCatCookiesEarned || 0) : (data.totalDogCookiesEarned || 0);
+  var variants = COOKIE_VARIANTS[type];
+  var current = variants[0];
+  for (var i = 0; i < variants.length; i++) {
+    if (total >= variants[i].threshold) current = variants[i];
+  }
+  return current;
+}
+function getNextCookieVariant(type) {
+  var data = loadPetData();
+  var total = type === 'cat' ? (data.totalCatCookiesEarned || 0) : (data.totalDogCookiesEarned || 0);
+  var variants = COOKIE_VARIANTS[type];
+  for (var i = 0; i < variants.length; i++) {
+    if (total < variants[i].threshold) return variants[i];
+  }
+  return null;
+}
+
+/* === 宠物对话内容 === */
+var PET_DIALOGS = {
+  cat: [
+    '喵~ 今天也早早起来了吗？',
+    '本喵觉得你应该再睡一会儿...开玩笑的喵！',
+    '早起的人类最帅了喵~',
+    '喵喵喵！（快给我小鱼干！）',
+    '你看我可爱吗？给我饼干就让你摸头喵~',
+    '今天也要加油哦！喵~',
+    '别熬夜了对身体不好，喵~',
+    '本喵亲密度又涨了，开心喵！',
+  ],
+  dog: [
+    '汪汪！主人你终于起来啦！',
+    '今天是美好的一天！汪~',
+    '快打卡快打卡！汪汪！',
+    '主人要给我骨头饼干吗？',
+    '我好喜欢你啊主人！汪~',
+    '一起早睡早起吧！汪！',
+    '嘿嘿，摸摸我的头好不好？',
+    '旺旺！亲密度提升了，好开心！',
+  ],
+  chat_between: [
+    { cat: '喵~ 小狗你今天起得好早', dog: '汪！因为主人要打卡嘛！' },
+    { cat: '你觉得今天的主人厉害吗？', dog: '当然厉害！每天都早起呢汪~' },
+    { dog: '喵喵你为什么总趴着？', cat: '因为本喵懒得动喵~' },
+    { cat: '小鱼干和骨头你选哪个？', dog: '当然骨头！小鱼干给你喵~' },
+    { dog: '主人什么时候给我们投喂？', cat: '等主人打卡成功就有饼干喵~' },
+  ],
+  feed_cat: ['喵~ 好吃！', '小鱼干！本喵最爱了喵~', '再给一个嘛喵~', '好吃好吃喵！'],
+  feed_dog: ['汪汪汪！好吃！', '骨头饼干！太棒了！', '主人最好了汪~', '还想吃还想吃！'],
+  touch_cat: ['喵！别乱摸！', '哼，勉强让你摸一下喵', '舒服...再摸摸喵~', '喵~'],
+  touch_dog: ['汪汪！好开心！', '嘿嘿嘿再摸摸！', '主人好温柔汪~', '摇尾巴！汪！'],
+};
+
+/* === SVG 宠物形象生成 === */
+function catSVG(mood) {
+  // mood: 'normal' | 'happy' | 'sleep'
+  var eye = mood === 'sleep' ? 'happy' : mood;
+  var eyeShape = eye === 'happy'
+    ? '<path d="M22,26 Q25,23 28,26" stroke="#1e1b4b" stroke-width="2" fill="none"/><path d="M36,26 Q39,23 42,26" stroke="#1e1b4b" stroke-width="2" fill="none"/>'
+    : '<circle cx="25" cy="25" r="2.5" fill="#1e1b4b"/><circle cx="39" cy="25" r="2.5" fill="#1e1b4b"/>';
+  var mouth = mood === 'happy'
+    ? '<path d="M28,32 Q32,36 36,32" stroke="#1e1b4b" stroke-width="1.5" fill="none"/>'
+    : '<path d="M30,32 Q32,33 34,32" stroke="#1e1b4b" stroke-width="1.5" fill="none"/>';
+  return '<svg class="pet-svg" viewBox="0 0 64 56" xmlns="http://www.w3.org/2000/svg">' +
+    // 尾巴
+    '<g class="pet-tail" style="transform-origin:48px,38px"><path d="M48,38 Q56,28 54,18" stroke="#ea580c" stroke-width="5" stroke-linecap="round" fill="none"/></g>' +
+    // 身体
+    '<ellipse cx="32" cy="40" rx="18" ry="12" fill="#fb923c"/>' +
+    // 四条腿
+    '<rect x="20" y="46" width="5" height="8" rx="2" fill="#ea580c"/>' +
+    '<rect x="28" y="48" width="5" height="6" rx="2" fill="#fb923c"/>' +
+    '<rect x="36" y="48" width="5" height="6" rx="2" fill="#fb923c"/>' +
+    '<rect x="42" y="46" width="5" height="8" rx="2" fill="#ea580c"/>' +
+    // 头
+    '<circle cx="32" cy="22" r="15" fill="#fb923c"/>' +
+    // 耳朵
+    '<path d="M19,16 L21,6 L27,14 Z" fill="#fb923c"/><path d="M37,14 L43,6 L45,16 Z" fill="#fb923c"/>' +
+    '<path d="M21,13 L23,9 L26,13 Z" fill="#fdba74"/><path d="M38,13 L41,9 L43,13 Z" fill="#fdba74"/>' +
+    // 脸纹
+    '<path d="M18,22 L24,24" stroke="#ea580c" stroke-width="1.5" opacity="0.5"/><path d="M40,24 L46,22" stroke="#ea580c" stroke-width="1.5" opacity="0.5"/>' +
+    // 眼睛
+    eyeShape +
+    // 鼻子
+    '<path d="M30,28 L32,30 L34,28 Z" fill="#ec4899"/>' +
+    // 嘴
+    mouth +
+    // 胡须
+    '<line x1="16" y1="28" x2="22" y2="29" stroke="#fff" stroke-width="0.8" opacity="0.6"/>' +
+    '<line x1="16" y1="30" x2="22" y2="31" stroke="#fff" stroke-width="0.8" opacity="0.6"/>' +
+    '<line x1="42" y1="29" x2="48" y2="28" stroke="#fff" stroke-width="0.8" opacity="0.6"/>' +
+    '<line x1="42" y1="31" x2="48" y2="30" stroke="#fff" stroke-width="0.8" opacity="0.6"/>' +
+    '</svg>';
+}
+
+function dogSVG(mood) {
+  var eye = mood === 'sleep' ? 'happy' : mood;
+  var eyeShape = eye === 'happy'
+    ? '<path d="M22,24 Q25,21 28,24" stroke="#1e1b4b" stroke-width="2" fill="none"/><path d="M36,24 Q39,21 42,24" stroke="#1e1b4b" stroke-width="2" fill="none"/>'
+    : '<circle cx="25" cy="23" r="2.5" fill="#1e1b4b"/><circle cx="39" cy="23" r="2.5" fill="#1e1b4b"/>';
+  var mouth = mood === 'happy'
+    ? '<path d="M27,31 Q32,37 37,31" stroke="#1e1b4b" stroke-width="1.5" fill="none"/><path d="M30,34 Q32,36 34,34" fill="#ec4899"/>'
+    : '<path d="M28,31 Q32,34 36,31" stroke="#1e1b4b" stroke-width="1.5" fill="none"/>' +
+      '<ellipse cx="32" cy="33" rx="3" ry="2" fill="#1e1b4b" opacity="0.6"/>';
+  return '<svg class="pet-svg" viewBox="0 0 64 56" xmlns="http://www.w3.org/2000/svg">' +
+    // 尾巴
+    '<g class="pet-tail" style="transform-origin:50px,36px"><path d="M50,36 Q58,26 56,12" stroke="#ca8a04" stroke-width="5" stroke-linecap="round" fill="none"/></g>' +
+    // 身体
+    '<ellipse cx="30" cy="40" rx="17" ry="11" fill="#fde047"/>' +
+    // 四条腿
+    '<rect x="18" y="46" width="5" height="8" rx="2" fill="#ca8a04"/>' +
+    '<rect x="26" y="48" width="5" height="6" rx="2" fill="#fde047"/>' +
+    '<rect x="34" y="48" width="5" height="6" rx="2" fill="#fde047"/>' +
+    '<rect x="40" y="46" width="5" height="8" rx="2" fill="#ca8a04"/>' +
+    // 头
+    '<ellipse cx="32" cy="22" rx="14" ry="13" fill="#fde047"/>' +
+    // 垂耳
+    '<ellipse cx="18" cy="18" rx="5" ry="9" fill="#ca8a04" transform="rotate(-15 18 18)"/>' +
+    '<ellipse cx="46" cy="18" rx="5" ry="9" fill="#ca8a04" transform="rotate(15 46 18)"/>' +
+    // 眼睛
+    eyeShape +
+    // 鼻子
+    '<ellipse cx="32" cy="27" rx="3" ry="2" fill="#1e1b4b"/>' +
+    // 嘴
+    mouth +
+    // 斑点
+    '<circle cx="24" cy="40" r="3" fill="#ca8a04" opacity="0.4"/>' +
+    '<circle cx="38" cy="42" r="2.5" fill="#ca8a04" opacity="0.4"/>' +
+    '</svg>';
+}
+
+/* === 渲染宠物 === */
+var activePet = null;
+function renderPets() {
+  var data = loadPetData();
+  var catEl = document.getElementById('petCat');
+  var dogEl = document.getElementById('petDog');
+  catEl.style.display = 'block';
+  dogEl.style.display = 'block';
+  document.getElementById('catBed').style.display = 'block';
+  document.getElementById('dogBed').style.display = 'block';
+  catEl.style.left = data.cat.x + '%';
+  catEl.style.top = data.cat.y + '%';
+  dogEl.style.left = data.dog.x + '%';
+  dogEl.style.top = data.dog.y + '%';
+  document.getElementById('catNameTag').textContent = data.cat.name;
+  document.getElementById('dogNameTag').textContent = data.dog.name;
+  document.getElementById('catAffinity').style.width = Math.min(data.cat.affinity, 100) + '%';
+  document.getElementById('dogAffinity').style.width = Math.min(data.dog.affinity, 100) + '%';
+  document.getElementById('dogCookieCount').textContent = data.dogCookies;
+  document.getElementById('catCookieCount').textContent = data.catCookies;
+  // 饼干变体图标 + 解锁进度提示
+  var catVar = getCurrentCookieVariant('cat'), dogVar = getCurrentCookieVariant('dog');
+  var catNext = getNextCookieVariant('cat'), dogNext = getNextCookieVariant('dog');
+  document.getElementById('catCookieIcon').textContent = catVar.emoji;
+  document.getElementById('dogCookieIcon').textContent = dogVar.emoji;
+  document.getElementById('catCookieItem').title = catVar.name + (catNext ? '（再获 ' + (catNext.threshold - (data.totalCatCookiesEarned||0)) + ' 块解锁 ' + catNext.name + '）' : '（已全部解锁）');
+  document.getElementById('dogCookieItem').title = dogVar.name + (dogNext ? '（再获 ' + (dogNext.threshold - (data.totalDogCookiesEarned||0)) + ' 块解锁 ' + dogNext.name + '）' : '（已全部解锁）');
+  // SVG 形象
+  var catMood = data.cat.sleeping ? 'sleep' : 'normal';
+  var dogMood = data.dog.sleeping ? 'sleep' : 'normal';
+  document.getElementById('catSvg').innerHTML = catSVG(catMood);
+  document.getElementById('dogSvg').innerHTML = dogSVG(dogMood);
+  // 睡觉状态
+  catEl.classList.toggle('sleeping', !!data.cat.sleeping);
+  dogEl.classList.toggle('sleeping', !!data.dog.sleeping);
+  // 疲倦状态（睡觉时不显示疲倦）
+  catEl.classList.toggle('tired', !!data.cat.tired && !data.cat.sleeping);
+  dogEl.classList.toggle('tired', !!data.dog.tired && !data.dog.sleeping);
+  // 有饼干时显示提示红点
+  document.getElementById('catHint').classList.toggle('show', data.catCookies > 0);
+  document.getElementById('dogHint').classList.toggle('show', data.dogCookies > 0);
+}
+
+/* === 宠物点击：触发随机动作（10 种） === */
+var petActions = [
+  { cls: 'jumping',     dur: 600,  cat: ['喵！', '跳！', '喵喵~'],           dog: ['汪！', '蹦！', '汪汪~'] },
+  { cls: 'happy',       dur: 1000, cat: ['喵喵~好开心', '呼噜呼噜~', '舒服喵~'], dog: ['汪汪！好开心', '摇尾巴！', '嘿嘿嘿~'] },
+  { cls: 'spinning',    dur: 800,  cat: ['转圈圈喵~', '晕了喵~', '再来一次喵'], dog: ['转转转汪！', '好晕汪~', '再看一次汪'] },
+  { cls: 'wiggling',    dur: 1000, cat: ['扭一扭喵~', '喵喵扭扭', '舒展一下喵'], dog: ['扭扭汪~', '摇摇身子汪', '舒服汪'] },
+  { cls: 'sitting',     dur: 1000, cat: ['坐下来歇会儿喵', '乖乖坐着喵', '喵~坐着看风景'], dog: ['坐下汪~', '乖乖坐好汪', '坐着等你汪'] },
+  { cls: 'licking',     dur: 1050, cat: ['舔舔毛喵~', '干净最重要喵', '梳理一下喵'], dog: ['舔舔爪子汪', '打理一下汪', '干干净净汪'] },
+  { cls: 'looking',     dur: 1000, cat: ['看看左边喵', '看看右边喵', '你在哪呀喵'], dog: ['东看看汪', '西看看汪', '找主人汪'] },
+  { cls: 'stretching',  dur: 1000, cat: ['伸个懒腰喵~', '好舒服喵', '拉伸一下喵'], dog: ['伸懒腰汪~', '舒展筋骨汪', '好爽汪'] },
+  { cls: 'bouncing',    dur: 900,  cat: ['蹦蹦跳跳喵', '蹦！喵~', '开心蹦跳喵'], dog: ['蹦蹦汪！', '跳高高汪', '蹦跶蹦跶汪'] },
+  { cls: 'tilting',     dur: 1200, cat: ['歪头杀喵~', '你在说什么喵', '听不懂喵'], dog: ['歪头汪~', '什么意思汪', '再说说汪'] },
+];
+function onPetClick(e, type) {
+  e.stopPropagation();
+  // 如果正显示菜单，先关闭
+  var menu = document.getElementById('petMenu');
+  if (menu.classList.contains('show')) {
+    menu.classList.remove('show');
+    return;
+  }
+  activePet = type;
+  var petEl = document.getElementById(type === 'cat' ? 'petCat' : 'petDog');
+  var data = loadPetData();
+  if (data[type].sleeping) {
+    // 唤醒
+    data[type].sleeping = false;
+    data[type].tired = false;
+    savePetData(data);
+    renderPets();
+    var rect = petEl.getBoundingClientRect();
+    var wakeMsgs = type === 'cat' ? ['喵...别吵我...', '嗯？醒了喵', '喵~'] : ['汪...怎么了', '嗯？主人！', '汪~'];
+    showPetBubble(rect.left, rect.top, wakeMsgs[Math.floor(Math.random()*wakeMsgs.length)]);
+    return;
+  }
+  // 疲倦状态：提示回窝休息
+  if (data[type].tired) {
+    var rect2 = petEl.getBoundingClientRect();
+    var tiredMsgs = type === 'cat'
+      ? ['喵...好累了，让我回窝吧', '想睡觉了喵...长按我可以投喂或休息', '困得睁不开眼了喵~']
+      : ['汪...好困，送我回窝吧', '想回窝了汪...长按我可以操作', '坚持不住了汪~'];
+    showPetBubble(rect2.left, rect2.top, tiredMsgs[Math.floor(Math.random()*tiredMsgs.length)]);
+    return;
+  }
+  // 随机触发动作（10 种）
+  var action = petActions[Math.floor(Math.random() * petActions.length)];
+  var rect = petEl.getBoundingClientRect();
+  petEl.classList.add(action.cls);
+  setTimeout(function() { petEl.classList.remove(action.cls); }, action.dur);
+  var msgs = type === 'cat' ? action.cat : action.dog;
+  showPetBubble(rect.left, rect.top, msgs[Math.floor(Math.random() * msgs.length)]);
+}
+
+/* === 长按触发投喂菜单 === */
+var longPressTimer = null;
+var longPressFired = false; // 长按是否已触发
+function onPetTouchStart(e, type) {
+  longPressFired = false;
+  activePet = type;
+  var petEl = document.getElementById(type === 'cat' ? 'petCat' : 'petDog');
+  petEl.classList.add('longpressing');
+  longPressTimer = setTimeout(function() {
+    longPressFired = true;
+    petEl.classList.remove('longpressing');
+    // 震动反馈
+    if (navigator.vibrate) navigator.vibrate(30);
+    showPetMenu(type);
+  }, 500);
+}
+function onPetTouchEnd(e) {
+  if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
+  document.getElementById('petCat').classList.remove('longpressing');
+  document.getElementById('petDog').classList.remove('longpressing');
+  // 长按触发后短暂保持标记，阻止紧接着的 click
+  if (longPressFired) {
+    setTimeout(function() { longPressFired = false; }, 400);
+  }
+}
+function showPetMenu(type) {
+  activePet = type;
+  var petEl = document.getElementById(type === 'cat' ? 'petCat' : 'petDog');
+  var rect = petEl.getBoundingClientRect();
+  var menu = document.getElementById('petMenu');
+  var menuW = 160, menuH = 140;
+  var left = rect.left + rect.width/2 - menuW/2;
+  var top = rect.top - menuH - 10;
+  if (left < 4) left = 4;
+  if (left + menuW > window.innerWidth - 4) left = window.innerWidth - menuW - 4;
+  if (top < 4) top = rect.bottom + 10;
+  menu.style.left = left + 'px';
+  menu.style.top = top + 'px';
+  menu.classList.add('show');
+}
+
+/* === 宠物动作（菜单触发） === */
+function petAction(action) {
+  var menu = document.getElementById('petMenu');
+  menu.classList.remove('show');
+  var data = loadPetData();
+  var petEl = document.getElementById(activePet === 'cat' ? 'petCat' : 'petDog');
+  var rect = petEl.getBoundingClientRect();
+
+  if (action === 'feed') {
+    var cookieKey = activePet === 'cat' ? 'catCookies' : 'dogCookies';
+    if (data[cookieKey] <= 0) {
+      showPetBubble(rect.left, rect.top, activePet === 'cat' ? '没有饼干了喵...' : '没有饼干了汪...');
+      return;
+    }
+    data[cookieKey]--;
+    data[activePet].affinity = Math.min(data[activePet].affinity + 10, 100);
+    savePetData(data);
+    renderPets();
+    // 投喂飞入动画（使用当前解锁的饼干变体）
+    var emoji = getCurrentCookieVariant(activePet).emoji;
+    animateFeed(rect.left + rect.width/2, rect.top, emoji);
+    // 开心动画
+    petEl.classList.add('happy');
+    setTimeout(function() { petEl.classList.remove('happy'); }, 1000);
+    var feedMsgs = activePet === 'cat' ? PET_DIALOGS.feed_cat : PET_DIALOGS.feed_dog;
+    setTimeout(function() {
+      showPetBubble(rect.left, rect.top, feedMsgs[Math.floor(Math.random() * feedMsgs.length)]);
+    }, 500);
+    showToast('🍪 亲密度 +10！');
+    checkAchievements();
+  } else if (action === 'rename') {
+    var newName = prompt('给' + (activePet === 'cat' ? '猫咪' : '小狗') + '起个名字吧：', data[activePet].name);
+    if (newName && newName.trim()) {
+      data[activePet].name = newName.trim().substring(0, 8);
+      savePetData(data);
+      renderPets();
+      showToast('✏️ 名字已修改');
+    }
+  } else if (action === 'sleep') {
+    data[activePet].sleeping = true;
+    data[activePet].tired = false;
+    // 回窝
+    if (activePet === 'cat') { data.cat.x = 8; data.cat.y = 78; }
+    else { data.dog.x = 82; data.dog.y = 78; }
+    savePetData(data);
+    renderPets();
+    showPetBubble(rect.left, rect.top, activePet === 'cat' ? '喵~困了...' : '汪...困了...');
+    // 10 秒后自动醒来并恢复
+    setTimeout(function() {
+      var d = loadPetData();
+      d[activePet].sleeping = false;
+      d[activePet].tired = false;
+      savePetData(d);
+      renderPets();
+    }, 10000);
+  } else if (action === 'close') {
+    // 仅关闭
+  }
+}
+
+/* === 投喂飞入动画 === */
+function animateFeed(targetX, targetY, emoji) {
+  var proj = document.createElement('div');
+  proj.className = 'feed-projectile';
+  proj.textContent = emoji;
+  proj.style.left = (targetX + 40) + 'px';
+  proj.style.top = (targetY - 40) + 'px';
+  proj.style.transform = 'scale(1)';
+  document.body.appendChild(proj);
+  requestAnimationFrame(function() {
+    proj.style.transform = 'translate(-40px, 40px) scale(0.5)';
+    proj.style.opacity = '0';
+  });
+  setTimeout(function() { if (proj.parentNode) proj.parentNode.removeChild(proj); }, 700);
+}
+
+/* === 点击宠物窝 → 改名 === */
+function renameFromBed(type) {
+  var data = loadPetData();
+  var label = type === 'cat' ? '猫咪' : '小狗';
+  var newName = prompt('给' + label + '（' + data[type].name + '）改个名字吧：', data[type].name);
+  if (newName && newName.trim()) {
+    data[type].name = newName.trim().substring(0, 8);
+    savePetData(data);
+    renderPets();
+    showToast('✏️ ' + label + '名字已改为「' + data[type].name + '」');
+    // 宠物回应
+    var petEl = document.getElementById(type === 'cat' ? 'petCat' : 'petDog');
+    var rect = petEl.getBoundingClientRect();
+    var msgs = type === 'cat' ? ['喵~新名字我喜欢', '喵！'] : ['汪~新名字好棒', '汪汪！'];
+    showPetBubble(rect.left, rect.top, msgs[Math.floor(Math.random() * msgs.length)]);
+  }
+}
+
+/* === 疲倦系统 === */
+var tiredTimer = null;
+function startTiredSystem() {
+  if (tiredTimer) clearInterval(tiredTimer);
+  // 每 30 秒检查一次
+  tiredTimer = setInterval(function() {
+    var data = loadPetData();
+    ['cat', 'dog'].forEach(function(type) {
+      if (data[type].sleeping) return; // 已在睡觉不触发
+      // 15% 概率变疲倦
+      if (Math.random() < 0.15 && !data[type].tired) {
+        data[type].tired = true;
+        savePetData(data);
+        renderPets();
+        var petEl = document.getElementById(type === 'cat' ? 'petCat' : 'petDog');
+        var rect = petEl.getBoundingClientRect();
+        var msgs = type === 'cat'
+          ? ['喵...好困...', '想回窝睡觉了喵', '累了喵...']
+          : ['汪...想睡觉...', '困了汪...', '想回窝休息...'];
+        showPetBubble(rect.left, rect.top, msgs[Math.floor(Math.random() * msgs.length)]);
+      }
+    });
+  }, 30000);
+}
+
+/* === 聊天气泡 === */
+var bubbleTimer = null;
+function showPetBubble(x, y, text) {
+  var bubble = document.getElementById('petBubble');
+  bubble.textContent = text;
+  bubble.style.left = (x - 10) + 'px';
+  bubble.style.top = (y - 40) + 'px';
+  bubble.classList.add('show');
+  if (bubbleTimer) clearTimeout(bubbleTimer);
+  bubbleTimer = setTimeout(function() {
+    bubble.classList.remove('show');
+  }, 3000);
+}
+
+/* === 宠物自由移动 === */
+var petMoveTimer = null;
+function startPetMovement() {
+  if (petMoveTimer) clearInterval(petMoveTimer);
+  petMoveTimer = setInterval(function() {
+    var data = loadPetData();
+    // 随机移动猫（x 上限 78，避免 64px 宠物在窄屏溢出右侧）
+    if (Math.random() < 0.5) {
+      data.cat.x = Math.max(2, Math.min(78, data.cat.x + (Math.random() - 0.5) * 15));
+      data.cat.y = Math.max(20, Math.min(78, data.cat.y + (Math.random() - 0.5) * 12));
+    }
+    // 随机移动狗
+    if (Math.random() < 0.5) {
+      data.dog.x = Math.max(2, Math.min(78, data.dog.x + (Math.random() - 0.5) * 15));
+      data.dog.y = Math.max(20, Math.min(78, data.dog.y + (Math.random() - 0.5) * 12));
+    }
+    savePetData(data);
+    var catEl = document.getElementById('petCat');
+    var dogEl = document.getElementById('petDog');
+    catEl.style.transition = 'left 2s ease, top 2s ease';
+    dogEl.style.transition = 'left 2s ease, top 2s ease';
+    catEl.style.left = data.cat.x + '%';
+    catEl.style.top = data.cat.y + '%';
+    dogEl.style.left = data.dog.x + '%';
+    dogEl.style.top = data.dog.y + '%';
+
+    // 偶尔宠物之间聊天
+    if (Math.random() < 0.15) {
+      var chat = PET_DIALOGS.chat_between[Math.floor(Math.random() * PET_DIALOGS.chat_between.length)];
+      var catRect = catEl.getBoundingClientRect();
+      showPetBubble(catRect.left, catRect.top, '🐱: ' + chat.cat);
+      setTimeout(function() {
+        var dogRect = dogEl.getBoundingClientRect();
+        showPetBubble(dogRect.left, dogRect.top, '🐶: ' + chat.dog);
+      }, 3500);
+    }
+  }, 6000);
+}
+
+/* === 打卡获得饼干 === */
+function onCheckinSuccess() {
+  var data = loadPetData();
+  data.totalCheckins = (data.totalCheckins || 0) + 1;
+  // 随机获得 1-2 个饼干
+  var dogGain = Math.floor(Math.random() * 2) + 1;
+  var catGain = Math.floor(Math.random() * 2) + 1;
+  var catEmoji = getCurrentCookieVariant('cat').emoji;
+  var dogEmoji = getCurrentCookieVariant('dog').emoji;
+  data.dogCookies += dogGain;
+  data.catCookies += catGain;
+  data.totalCatCookiesEarned = (data.totalCatCookiesEarned || 0) + catGain;
+  data.totalDogCookiesEarned = (data.totalDogCookiesEarned || 0) + dogGain;
+  savePetData(data);
+  renderPets();
+  showToast('🎁 获得 ' + catEmoji + '×' + catGain + ' ' + dogEmoji + '×' + dogGain + ' 饼干！');
+  checkAchievements();
+}
+
+/* === 成就系统 === */
+var ACHIEVEMENTS = [
+  { id: 'first_checkin', icon: '🎉', name: '初次打卡', desc: '完成第一次打卡', check: function(d) { return d.totalCheckins >= 1; } },
+  { id: 'checkin_5', icon: '🌱', name: '小有成就', desc: '累计打卡5次', check: function(d) { return d.totalCheckins >= 5; } },
+  { id: 'checkin_15', icon: '💪', name: '坚持达人', desc: '累计打卡15次', check: function(d) { return d.totalCheckins >= 15; } },
+  { id: 'checkin_30', icon: '🔥', name: '打卡狂人', desc: '累计打卡30次', check: function(d) { return d.totalCheckins >= 30; } },
+  { id: 'checkin_60', icon: '👑', name: '自律之王', desc: '累计打卡60次', check: function(d) { return d.totalCheckins >= 60; } },
+  { id: 'feed_cat_1', icon: '🐟', name: '猫咪之友', desc: '投喂猫咪1次', check: function(d) { return d.cat.affinity >= 10; } },
+  { id: 'feed_dog_1', icon: '🦴', name: '狗狗伙伴', desc: '投喂小狗1次', check: function(d) { return d.dog.affinity >= 10; } },
+  { id: 'cat_max', icon: '😻', name: '猫咪挚友', desc: '猫咪亲密度满100', check: function(d) { return d.cat.affinity >= 100; } },
+  { id: 'dog_max', icon: '🥰', name: '狗狗挚友', desc: '小狗亲密度满100', check: function(d) { return d.dog.affinity >= 100; } },
+  { id: 'both_max', icon: '❤️', name: '双修圆满', desc: '两只宠物亲密度都满', check: function(d) { return d.cat.affinity >= 100 && d.dog.affinity >= 100; } },
+  { id: 'cookies_10', icon: '🍪', name: '饼干收藏家', desc: '累计获得10块饼干', check: function(d) { return ((d.totalCatCookiesEarned||0) + (d.totalDogCookiesEarned||0)) >= 10; } },
+  { id: 'cat_cookie_t2', icon: '🐠', name: '热带鱼解锁', desc: '累计获得10块猫咪饼干', check: function(d) { return (d.totalCatCookiesEarned||0) >= 10; } },
+  { id: 'cat_cookie_t3', icon: '🦐', name: '大虾解锁', desc: '累计获得25块猫咪饼干', check: function(d) { return (d.totalCatCookiesEarned||0) >= 25; } },
+  { id: 'cat_cookie_t4', icon: '🦑', name: '小章鱼解锁', desc: '累计获得50块猫咪饼干', check: function(d) { return (d.totalCatCookiesEarned||0) >= 50; } },
+  { id: 'cat_cookie_t5', icon: '🐙', name: '章鱼大厨', desc: '累计获得100块猫咪饼干', check: function(d) { return (d.totalCatCookiesEarned||0) >= 100; } },
+  { id: 'dog_cookie_t2', icon: '🍖', name: '肉骨头解锁', desc: '累计获得10块小狗饼干', check: function(d) { return (d.totalDogCookiesEarned||0) >= 10; } },
+  { id: 'dog_cookie_t3', icon: '🥓', name: '培根解锁', desc: '累计获得25块小狗饼干', check: function(d) { return (d.totalDogCookiesEarned||0) >= 25; } },
+  { id: 'dog_cookie_t4', icon: '🌭', name: '热狗解锁', desc: '累计获得50块小狗饼干', check: function(d) { return (d.totalDogCookiesEarned||0) >= 50; } },
+  { id: 'dog_cookie_t5', icon: '🥩', name: '牛排大餐', desc: '累计获得100块小狗饼干', check: function(d) { return (d.totalDogCookiesEarned||0) >= 100; } },
+  { id: 'rename_pet', icon: '✏️', name: '命名大师', desc: '给宠物改过名字', check: function(d) { return d.cat.name !== '橘橘' || d.dog.name !== '旺财'; } },
+];
+
+function checkAchievements() {
+  var data = loadPetData();
+  if (!data.unlockedAch) data.unlockedAch = [];
+  ACHIEVEMENTS.forEach(function(ach) {
+    if (data.unlockedAch.indexOf(ach.id) === -1 && ach.check(data)) {
+      data.unlockedAch.push(ach.id);
+      showAchievementToast(ach);
+    }
+  });
+  savePetData(data);
+}
+
+function showAchievementToast(ach) {
+  document.getElementById('achToastIcon').textContent = ach.icon;
+  document.getElementById('achToastTitle').textContent = '解锁成就：' + ach.name;
+  document.getElementById('achToastDesc').textContent = ach.desc;
+  var el = document.getElementById('achToast');
+  el.classList.add('show');
+  setTimeout(function() { el.classList.remove('show'); }, 3000);
+}
+
+function openAchPanel() {
+  var data = loadPetData();
+  if (!data.unlockedAch) data.unlockedAch = [];
+  var html = '';
+  ACHIEVEMENTS.forEach(function(ach) {
+    var unlocked = data.unlockedAch.indexOf(ach.id) !== -1;
+    var cls = unlocked ? 'ach-card unlocked' : 'ach-card locked';
+    html += '<div class="' + cls + '">';
+    html += '<div class="ach-icon">' + (unlocked ? ach.icon : '🔒') + '</div>';
+    html += '<div class="ach-name">' + ach.name + '</div>';
+    html += '<div class="ach-desc">' + ach.desc + '</div>';
+    html += '</div>';
+  });
+  document.getElementById('achGrid').innerHTML = html;
+  document.getElementById('achPanel').classList.add('show');
+}
+function closeAchPanel() {
+  document.getElementById('achPanel').classList.remove('show');
+}
+
+/* === 花瓣交互 === */
+function makePetalInteractive(petal) {
+  if (Math.random() < 0.3) {
+    petal.classList.add('interactive');
+    petal.addEventListener('click', function(e) {
+      e.stopPropagation();
+      var data = loadPetData();
+      // 点花瓣随机得饼干或亲密度
+      var reward = Math.random();
+      if (reward < 0.4) {
+        data.catCookies++;
+        data.totalCatCookiesEarned = (data.totalCatCookiesEarned || 0) + 1;
+        showToast('🌸 花瓣掉落了 ' + getCurrentCookieVariant('cat').emoji + '×1！');
+      } else if (reward < 0.8) {
+        data.dogCookies++;
+        data.totalDogCookiesEarned = (data.totalDogCookiesEarned || 0) + 1;
+        showToast('🌸 花瓣掉落了 ' + getCurrentCookieVariant('dog').emoji + '×1！');
+      } else {
+        data.cat.affinity = Math.min(data.cat.affinity + 3, 100);
+        showToast('🌸 花瓣带来了好运！猫咪亲密度+3！');
+      }
+      savePetData(data);
+      renderPets();
+      checkAchievements();
+      // 花瓣消失
+      if (petal.parentNode) petal.parentNode.removeChild(petal);
+    });
+  }
+}
+
+function init() {
+  // 应用时间主题色
+  applyTheme();
+  // 每小时检查一次主题色
+  setInterval(function() {
+    applyTheme();
+  }, 3600000);
+
+  startClock();
+  updateGreeting();
+  renderCheckinBtn();
+  initCalendar();
+  renderHomeExtra();
+  renderQuote();
+  // 默认显示打卡页（含花瓣飘落）
+  switchTab('checkin');
+
+  // 初始化宠物
+  renderPets();
+  startPetMovement();
+  startTiredSystem();
+  // 绑定宠物点击（点击=随机动作）和长按（长按=投喂菜单）
+  ['cat', 'dog'].forEach(function(type) {
+    var el = document.getElementById(type === 'cat' ? 'petCat' : 'petDog');
+    el.addEventListener('click', function(e) {
+      if (longPressFired) { e.preventDefault(); e.stopPropagation(); return; }
+      onPetClick(e, type);
+    });
+    el.addEventListener('touchstart', function(e) { onPetTouchStart(e, type); }, { passive: true });
+    el.addEventListener('touchend', onPetTouchEnd);
+    el.addEventListener('touchcancel', onPetTouchEnd);
+    el.addEventListener('mousedown', function(e) { onPetTouchStart(e, type); });
+    el.addEventListener('mouseup', onPetTouchEnd);
+    el.addEventListener('mouseleave', onPetTouchEnd);
+  });
+  // 点击宠物窝 → 修改对应宠物名字
+  document.getElementById('catBed').addEventListener('click', function() { renameFromBed('cat'); });
+  document.getElementById('dogBed').addEventListener('click', function() { renameFromBed('dog'); });
+  // 点击空白关闭菜单
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest('.pet-menu') && !e.target.closest('.pet')) {
+      document.getElementById('petMenu').classList.remove('show');
+    }
+  });
+  // 成就面板点击外部关闭
+  document.getElementById('achPanel').addEventListener('click', function(e) {
+    if (e.target === e.currentTarget) closeAchPanel();
+  });
+  // 检查成就
+  checkAchievements();
+
+  document.addEventListener('visibilitychange', function() {
+    if (!document.hidden) {
+      applyTheme();
+      renderCheckinBtn();
+      renderStats();
+      renderCalendar();
+      updateGreeting();
+      renderHomeExtra();
+      renderPets();
+    }
+  });
+
+  // 点击弹窗外部关闭
+  document.getElementById('dayDetailModal').addEventListener('click', function(e) {
+    if (e.target === e.currentTarget) closeDayDetail();
+  });
+}
+
+init();
+</script>
+</body>
+</html>
